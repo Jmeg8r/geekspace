@@ -1,4 +1,4 @@
-// WHAT: decides the Dependency Audit from `npm audit --json` and package-lock.json: every
+// WHAT: decides the Dependency Audit from `npm audit --json` and the lockfile: every
 // high or critical advisory blocks, except one a reviewed rule accepts.
 // WHY: some advisories have no fix the dependency graph can take (tar's are fixed only in
 // tar 8, a full API rewrite the build tools have not adopted). A rule accepts one advisory
@@ -8,6 +8,8 @@
 // See docs/changes/2026-12-02-dependency-audit-advisories/.
 
 export const GATED_SEVERITIES = ["high", "critical"];
+// Every severity npm audit reports. Anything else is output the gate does not understand.
+const KNOWN_SEVERITIES = ["info", "low", "moderate", ...GATED_SEVERITIES];
 // Critical advisories are never accepted by a rule: they need a fix or an explicit gate change.
 const UNEXCEPTABLE_SEVERITY = "critical";
 const ADVISORY_ID = /GHSA(-[23456789cfghjmpqrvwx]{4}){3}$/;
@@ -55,7 +57,7 @@ function packageName(lockPath) {
 
 function lockPackages(lock) {
   const packages = lock && typeof lock === "object" ? lock.packages : undefined;
-  if (!packages || typeof packages !== "object") throw new Error("package-lock.json has no packages map (lockfileVersion 2 or 3 needed)");
+  if (!packages || typeof packages !== "object") throw new Error("lockfile has no packages map (lockfileVersion 2 or 3 needed)");
   return packages;
 }
 
@@ -65,10 +67,11 @@ function graphMismatch(packages, rule) {
   const dependents = new Set();
   for (const [lockPath, entry] of Object.entries(packages)) {
     if (packageName(lockPath) === rule.module) copies.push({ lockPath, entry });
-    const declared = { ...entry.dependencies, ...entry.optionalDependencies, ...entry.peerDependencies };
-    if (lockPath !== "" && Object.hasOwn(declared, rule.module)) dependents.add(packageName(lockPath));
+    // devDependencies too: npm records them only on the root, which is the project itself.
+    const declared = { ...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies };
+    if (Object.hasOwn(declared, rule.module)) dependents.add(lockPath === "" ? "(this project)" : packageName(lockPath));
   }
-  if (copies.length === 0) return `no installed copy of ${rule.module} in package-lock.json`;
+  if (copies.length === 0) return `no installed copy of ${rule.module} in the lockfile`;
   for (const { lockPath, entry } of copies) {
     if (!rule.versions.includes(entry.version)) return `${lockPath} is ${entry.version}, not a reviewed version (${rule.versions.join(", ")})`;
     if (entry.dev !== true) return `${lockPath} is reachable outside dev dependencies`;
@@ -89,30 +92,63 @@ function rejection(finding, packages, rules) {
   return graphMismatch(packages, rule);
 }
 
+/** The report's own count of high and critical entries; throws when it is missing. */
+function reportedGatedCount(audit) {
+  const counts = audit.metadata?.vulnerabilities;
+  const values = GATED_SEVERITIES.map((sev) => counts?.[sev]);
+  if (!values.every((n) => Number.isInteger(n) && n >= 0)) throw new Error("npm audit output has no high/critical counts in metadata.vulnerabilities");
+  return values.reduce((a, b) => a + b, 0);
+}
+
 export function evaluateAudit(audit, lock, rules) {
   const vulnerabilities = audit && typeof audit === "object" ? audit.vulnerabilities : undefined;
   if (!vulnerabilities || typeof vulnerabilities !== "object") throw new Error("npm audit output has no vulnerabilities map");
+  const reportedCount = reportedGatedCount(audit);
   const packages = lockPackages(lock);
   const blocking = [];
   const accepted = [];
+  let gatedEntries = 0;
 
   for (const [module, vuln] of Object.entries(vulnerabilities)) {
-    for (const via of vuln.via ?? []) {
+    if (!Array.isArray(vuln?.via)) throw new Error(`npm audit entry ${module} has no via list`);
+    const entryBase = { module, range: vuln.range ?? "", severity: String(vuln.severity) };
+    if (!KNOWN_SEVERITIES.includes(vuln.severity)) {
+      blocking.push({ ...entryBase, advisory: "(entry)", reason: `unknown severity "${vuln.severity}"` });
+      continue;
+    }
+    if (GATED_SEVERITIES.includes(vuln.severity)) {
+      gatedEntries += 1;
+      if (vuln.via.length === 0) blocking.push({ ...entryBase, advisory: "(entry)", reason: "flagged with nothing listed as the cause" });
+    }
+    for (const via of vuln.via) {
       if (typeof via === "string") {
         // A package flagged through another: that package's own advisories decide it, so
         // only a reference the report cannot resolve blocks here.
         if (GATED_SEVERITIES.includes(vuln.severity) && !Object.hasOwn(vulnerabilities, via)) {
-          blocking.push({ advisory: `via ${via}`, module, range: vuln.range ?? "", severity: vuln.severity, reason: `flagged through ${via}, which the report does not list` });
+          blocking.push({ ...entryBase, advisory: `via ${via}`, reason: `flagged through ${via}, which the report does not list` });
         }
         continue;
       }
+      const id = String(via?.url ?? "").match(ADVISORY_ID)?.[0] ?? String(via?.url ?? via?.title ?? "unknown advisory");
+      const finding = { advisory: id, module, range: via?.range, severity: String(via?.severity) };
+      if (!KNOWN_SEVERITIES.includes(via?.severity)) {
+        blocking.push({ ...finding, reason: `unknown severity "${via?.severity}"` });
+        continue;
+      }
       if (!GATED_SEVERITIES.includes(via.severity)) continue;
-      const id = String(via.url ?? "").match(ADVISORY_ID)?.[0] ?? String(via.url ?? via.title ?? "unknown advisory");
-      const finding = { advisory: id, module, range: via.range, severity: via.severity };
       const reason = rejection(finding, packages, rules);
       if (reason) blocking.push({ ...finding, reason });
       else accepted.push(finding);
     }
+  }
+  if (gatedEntries !== reportedCount) {
+    blocking.push({
+      advisory: "(report)",
+      module: "*",
+      range: "",
+      severity: "high",
+      reason: `the report counts ${reportedCount} high/critical entries but lists ${gatedEntries}`,
+    });
   }
   return { blocking, accepted };
 }

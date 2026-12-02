@@ -20,10 +20,19 @@ function advisory(id: string, range: string, severity = "high") {
 // The shape of one `npm audit --json` vulnerabilities entry that the gate reads.
 type VulnEntry = { name: string; severity: string; via: Array<string | ReturnType<typeof advisory>> };
 
-function audit(vias: VulnEntry["via"], extra: { [module: string]: VulnEntry } = {}) {
+const SEVERITY_ORDER = ["info", "low", "moderate", "high", "critical"];
+
+// Like npm: an entry's severity is its worst advisory's, and the metadata counts entries.
+function audit(vias: Array<ReturnType<typeof advisory>>, extra: { [module: string]: VulnEntry } = {}) {
+  const worst = vias
+    .map((v) => v.severity)
+    .reduce((a, b) => (SEVERITY_ORDER.indexOf(b) > SEVERITY_ORDER.indexOf(a) ? b : a), "info");
+  const tar = vias.length > 0 ? { tar: { name: "tar", severity: worst, via: vias } } : {};
+  const vulnerabilities = { ...tar, ...extra };
+  const count = (sev: string) => Object.values(vulnerabilities).filter((v) => v.severity === sev).length;
   return {
-    vulnerabilities: { tar: { name: "tar", severity: "high", via: vias }, ...extra },
-    metadata: { dependencies: { total: 800 } },
+    vulnerabilities,
+    metadata: { vulnerabilities: { high: count("high"), critical: count("critical") }, dependencies: { total: 800 } },
   };
 }
 

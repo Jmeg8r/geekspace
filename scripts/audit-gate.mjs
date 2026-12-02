@@ -24,8 +24,11 @@ function fail(message) {
 }
 
 const projectDir = path.resolve(process.argv[2] ?? process.cwd());
-const lockPath = path.join(projectDir, "package-lock.json");
-if (!fs.existsSync(lockPath)) fail(`no package-lock.json in ${projectDir}`);
+// npm audit reads npm-shrinkwrap.json when it exists, so the gate must judge the same file.
+const LOCKFILE_NAMES = ["npm-shrinkwrap.json", "package-lock.json"];
+const lockName = LOCKFILE_NAMES.find((name) => fs.existsSync(path.join(projectDir, name)));
+if (!lockName) fail(`no ${LOCKFILE_NAMES.join(" or ")} in ${projectDir}`);
+const lockPath = path.join(projectDir, lockName);
 
 // Windows: npm is a .cmd shim, which Node only spawns through a shell. The arguments are
 // fixed, so no outside input reaches that shell.
@@ -61,10 +64,10 @@ let result;
 try {
   result = evaluateAudit(audit, lock, AUDIT_RULES);
 } catch (err) {
-  fail(err.message);
+  fail(`${err.message} (lockfile: ${lockName})`);
 }
 
-console.log(`npm audit examined ${examined} packages in ${projectDir}`);
+console.log(`npm audit examined ${examined} packages in ${projectDir} (${lockName})`);
 const notesShown = new Set();
 for (const f of result.accepted) {
   const rule = AUDIT_RULES.find((r) => r.module === f.module);
