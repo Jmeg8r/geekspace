@@ -55,6 +55,16 @@ function packageName(lockPath) {
   return at === -1 ? null : lockPath.slice(at + marker.length);
 }
 
+/** The real package name of a lockfile entry: npm records `name` when an alias installs it under another folder. */
+function realName(lockPath, entry) {
+  return entry.name ?? packageName(lockPath);
+}
+
+/** True when a declared dependency resolves to the module, directly or as an `npm:<module>@` alias. */
+function declaresModule(declared, module) {
+  return Object.entries(declared).some(([key, spec]) => key === module || String(spec).startsWith(`npm:${module}@`));
+}
+
 function lockPackages(lock) {
   const packages = lock && typeof lock === "object" ? lock.packages : undefined;
   if (!packages || typeof packages !== "object") throw new Error("lockfile has no packages map (lockfileVersion 2 or 3 needed)");
@@ -66,10 +76,10 @@ function graphMismatch(packages, rule) {
   const copies = [];
   const dependents = new Set();
   for (const [lockPath, entry] of Object.entries(packages)) {
-    if (packageName(lockPath) === rule.module) copies.push({ lockPath, entry });
+    if (realName(lockPath, entry) === rule.module) copies.push({ lockPath, entry });
     // devDependencies too: npm records them only on the root, which is the project itself.
     const declared = { ...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies };
-    if (Object.hasOwn(declared, rule.module)) dependents.add(lockPath === "" ? "(this project)" : packageName(lockPath));
+    if (declaresModule(declared, rule.module)) dependents.add(lockPath === "" ? "(this project)" : realName(lockPath, entry));
   }
   if (copies.length === 0) return `no installed copy of ${rule.module} in the lockfile`;
   for (const { lockPath, entry } of copies) {
@@ -100,6 +110,19 @@ function reportedGatedCount(audit) {
   return values.reduce((a, b) => a + b, 0);
 }
 
+/** True when a high or critical advisory sits somewhere along the entry's cause chain. */
+function hasGatedCause(vulnerabilities, module, seen = new Set()) {
+  if (seen.has(module)) return false;
+  seen.add(module);
+  const vuln = vulnerabilities[module];
+  if (!vuln || !Array.isArray(vuln.via)) return false;
+  return vuln.via.some((via) => {
+    if (typeof via !== "string") return GATED_SEVERITIES.includes(via?.severity);
+    const next = vulnerabilities[via];
+    return Boolean(next) && GATED_SEVERITIES.includes(next.severity) && hasGatedCause(vulnerabilities, via, seen);
+  });
+}
+
 export function evaluateAudit(audit, lock, rules) {
   const vulnerabilities = audit && typeof audit === "object" ? audit.vulnerabilities : undefined;
   if (!vulnerabilities || typeof vulnerabilities !== "object") throw new Error("npm audit output has no vulnerabilities map");
@@ -120,10 +143,11 @@ export function evaluateAudit(audit, lock, rules) {
       gatedEntries += 1;
       if (vuln.via.length === 0) blocking.push({ ...entryBase, advisory: "(entry)", reason: "flagged with nothing listed as the cause" });
     }
+    const blockedBefore = blocking.length;
     for (const via of vuln.via) {
       if (typeof via === "string") {
-        // A package flagged through another: that package's own advisories decide it, so
-        // only a reference the report cannot resolve blocks here.
+        // A package flagged through another: that package's own advisories decide it, and
+        // hasGatedCause above checks the chain ends in one; an unresolvable reference blocks.
         if (GATED_SEVERITIES.includes(vuln.severity) && !Object.hasOwn(vulnerabilities, via)) {
           blocking.push({ ...entryBase, advisory: `via ${via}`, reason: `flagged through ${via}, which the report does not list` });
         }
@@ -139,6 +163,11 @@ export function evaluateAudit(audit, lock, rules) {
       const reason = rejection(finding, packages, rules);
       if (reason) blocking.push({ ...finding, reason });
       else accepted.push(finding);
+    }
+    // Checked last, so an entry already blocked for a more specific reason is reported once.
+    const blockedHere = blocking.length > blockedBefore;
+    if (GATED_SEVERITIES.includes(vuln.severity) && vuln.via.length > 0 && !blockedHere && !hasGatedCause(vulnerabilities, module)) {
+      blocking.push({ ...entryBase, advisory: "(entry)", reason: "no high or critical advisory along its cause chain" });
     }
   }
   if (gatedEntries !== reportedCount) {

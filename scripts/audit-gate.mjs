@@ -32,7 +32,9 @@ const lockPath = path.join(projectDir, lockName);
 
 // Windows: npm is a .cmd shim, which Node only spawns through a shell. The arguments are
 // fixed, so no outside input reaches that shell.
-const res = spawnSync("npm", ["audit", "--json"], {
+// --include=dev: an omit=dev setting (NODE_ENV=production, .npmrc) would otherwise drop the
+// dev tree from the audit while the report still looks complete.
+const res = spawnSync("npm", ["audit", "--json", "--include=dev"], {
   cwd: projectDir,
   encoding: "utf8",
   timeout: AUDIT_TIMEOUT_MS,
