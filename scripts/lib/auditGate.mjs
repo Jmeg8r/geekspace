@@ -60,9 +60,33 @@ function realName(lockPath, entry) {
   return entry.name ?? packageName(lockPath);
 }
 
-/** True when a declared dependency resolves to the module, directly or as an `npm:<module>@` alias. */
-function declaresModule(declared, module) {
-  return Object.entries(declared).some(([key, spec]) => key === module || String(spec).startsWith(`npm:${module}@`));
+/** The lockfile path of the package that contains `lockPath` ("" for the project root). */
+function parentPath(lockPath) {
+  const at = lockPath.lastIndexOf("node_modules/");
+  return at <= 0 ? "" : lockPath.slice(0, at - 1);
+}
+
+/** Where Node resolves dependency `key` from the package at `lockPath`: the nearest node_modules up the tree. */
+function resolveInLock(packages, lockPath, key) {
+  let base = lockPath;
+  for (;;) {
+    const candidate = `${base ? `${base}/` : ""}node_modules/${key}`;
+    if (Object.hasOwn(packages, candidate)) return packages[candidate];
+    if (base === "") return undefined;
+    base = parentPath(base);
+  }
+}
+
+/**
+ * True when the package declares the module: by name, or by any dependency that resolves
+ * to a copy of it (npm aliases in any spelling, tarball URLs, git specs).
+ */
+function declaresModule(packages, lockPath, declared, module) {
+  return Object.keys(declared).some((key) => {
+    if (key === module) return true;
+    const target = resolveInLock(packages, lockPath, key);
+    return target !== undefined && realName(`node_modules/${key}`, target) === module;
+  });
 }
 
 function lockPackages(lock) {
@@ -79,7 +103,7 @@ function graphMismatch(packages, rule) {
     if (realName(lockPath, entry) === rule.module) copies.push({ lockPath, entry });
     // devDependencies too: npm records them only on the root, which is the project itself.
     const declared = { ...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies };
-    if (declaresModule(declared, rule.module)) dependents.add(lockPath === "" ? "(this project)" : realName(lockPath, entry));
+    if (declaresModule(packages, lockPath, declared, rule.module)) dependents.add(lockPath === "" ? "(this project)" : realName(lockPath, entry));
   }
   if (copies.length === 0) return `no installed copy of ${rule.module} in the lockfile`;
   for (const { lockPath, entry } of copies) {

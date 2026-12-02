@@ -34,7 +34,10 @@ const lockPath = path.join(projectDir, lockName);
 // fixed, so no outside input reaches that shell.
 // --include=dev: an omit=dev setting (NODE_ENV=production, .npmrc) would otherwise drop the
 // dev tree from the audit while the report still looks complete.
-const res = spawnSync("npm", ["audit", "--json", "--include=dev"], {
+// --package-lock-only and --package-lock=true: audit exactly the lockfile the gate judges,
+// even when a package-lock=false setting would make npm read node_modules instead.
+const NPM_AUDIT_ARGS = ["audit", "--json", "--include=dev", "--package-lock-only", "--package-lock=true"];
+const res = spawnSync("npm", NPM_AUDIT_ARGS, {
   cwd: projectDir,
   encoding: "utf8",
   timeout: AUDIT_TIMEOUT_MS,
