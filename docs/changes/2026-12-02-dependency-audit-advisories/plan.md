@@ -48,3 +48,16 @@ linear: pending
   docs and the evals acceptance come first, and the code commits were cherry-picked
   after it. The original commits remain on the local branch `wip/dependency-audit-draft`
   until this merges.
+- The adversarial review (doubt-driven, fresh-context reviewer, 2026-12-02) found nine
+  issues. Six were fixed:
+  - unknown severities;
+  - empty or non-list `via`;
+  - a metadata count mismatch;
+  - the root package as a dependent;
+  - shrinkwrap precedence;
+  - the reviewed table pinned in a test.
+  They came in red commit `test: pin the audit gate review findings`, then `fix(ci): make the
+  audit gate fail closed on output it does not understand`.
+- Three were accepted as trade-offs (spec C4–C6). The new tests live in
+  `tests/auditGateHardening.test.ts` and `tests/auditGateCli.test.ts`, so evals E1's
+  13-test file is unchanged in count. Both new files run under E8 (`npm run verify`).

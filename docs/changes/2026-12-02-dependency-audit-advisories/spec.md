@@ -76,3 +76,19 @@ linear: pending
 - **C3** The gate trusts npm's `dev` flag. Being in the lockfile is not proof that
   something is in the packaged app. electron-builder packs production dependencies, so
   `dev: true` is the right test for "not shipped".
+
+### Accepted trade-offs from the adversarial review (2026-12-02)
+
+- **C4** A registry or mirror that answers the audit request with no advisories gives a
+  report that looks clean: `metadata.dependencies.total` is counted from the local
+  lockfile, so the zero-packages check can't tell. `npm audit --audit-level=high`, the
+  gate this replaces, had the same blind spot. The registry is npm's default; changing it
+  in CI is itself a reviewed change.
+- **C5** An undeclared ("phantom") import of hoisted tar from app code would be bundled
+  by Vite into `dist/` while every rule condition still held. No such import exists today
+  (grep for tar imports outside node_modules finds none). A declared use is caught: the
+  project itself now counts as a dependent (C3 still applies to `dev: true`).
+- **C6** `overrides.convex.ws` applies to convex's whole subtree, not only its direct
+  edge, and overrides convex's exact pin on ws 8.21.0. ws has one copy and convex is its
+  only dependent, the bump stays inside ws 8.x, and `npm run verify` plus
+  `npx convex --version` pass. The CLI's WebSocket path is not exercised by those checks.
