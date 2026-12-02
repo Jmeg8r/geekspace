@@ -1,0 +1,50 @@
+---
+change: 2026-12-02-dependency-audit-advisories
+status: accepted
+track: T3
+intent: ./intent.md
+spec: ./spec.md
+linear: pending
+---
+# Plan: dependency fixes and the audit gate
+
+## Steps
+
+1. `[deps] → verify: A5`
+   - `npm update cross-spawn tar` moves the lockfile to cross-spawn 7.1.2 and tar 7.5.24,
+     inside every dependent's declared range.
+   - Add `"overrides": { "convex": { "ws": "^8.23.0" } }` to package.json, then
+     `npm install`.
+2. `[red tests] → verify: A1 red`
+   - Add `tests/auditGate.test.ts` (spec A1 cases) and a stub
+     `scripts/lib/auditGate.mjs` (+ `.d.mts`) that never blocks.
+   - Commit; the run fails 11 of 13.
+3. `[gate] → verify: A1 green, A2, A3, A4`
+   - Implement `evaluateAudit` and `AUDIT_RULES` per spec R4–R7.
+   - Add `scripts/audit-gate.mjs` (CLI, optional directory argument, fails closed).
+4. `[ci] → verify: A7`
+   - In `.forgejo/workflows/ci.yml` job `audit`, replace the `npm audit --audit-level=high`
+     step with `node scripts/audit-gate.mjs`.
+   - The job has no `npm ci`, and the gate needs only node, npm and the lockfile, so no
+     install step is added.
+5. `[verify] → verify: A6`
+   - `npm run verify`, `npm ci` from a clean tree, and `npx convex --version` to show the
+     CLI loads with ws 8.23.1.
+6. `[adversarial review] → T3`
+   - Run a pstack panel or `/doubt-driven-development` on the gate. Resolve or record
+     each finding.
+7. `[ship]`
+   - Open a Forgejo PR; CI green; Codex PASS posted verbatim; merge.
+   - Report to the session that owns jfcadm/geekspace PR 123.
+
+## Proof
+
+- A1–A7 from spec.md, run and recorded in the PR body with output.
+
+## Deviations
+
+- The first three commits (deps, red tests, gate) were written before this folder
+  existed. They were local and unpushed. The branch was rebuilt from origin/main so the
+  docs and the evals acceptance come first, and the code commits were cherry-picked
+  after it. The original commits remain on the local branch `wip/dependency-audit-draft`
+  until this merges.
