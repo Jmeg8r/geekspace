@@ -65,3 +65,10 @@ linear: pending
   blind spot; all were fixed in red commit `test: pin doubt cycle 2 findings for the
   audit gate`, then `fix(ci): close alias, cause-chain and omit=dev holes in the audit
   gate`. The workspace-root case is spec C7.
+- Doubt cycle 3, the last the skill allows, found that dependents were matched by spec
+  text, which tarball, git and odd-cased aliases slip past. It also found that
+  package-lock=false makes npm audit node_modules instead of the lockfile. Both were
+  fixed in red commit `test: pin doubt cycle 3 findings for the audit gate`, then
+  `fix(ci): find audit gate dependents by resolution and audit the lockfile`. No fourth
+  cycle was run; the remaining independent review is Codex (a different model family)
+  at SHIP.
