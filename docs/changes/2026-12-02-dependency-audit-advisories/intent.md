@@ -7,7 +7,7 @@ risk_reason: changes the Dependency Audit CI gate so it can accept reviewed advi
 author: claude
 accepted_by: claude
 linear: pending
-build: not-started
+build: done
 touches:
   - package.json
   - package-lock.json
@@ -15,6 +15,8 @@ touches:
   - scripts/lib/auditGate.mjs
   - scripts/lib/auditGate.d.mts
   - tests/auditGate.test.ts
+  - tests/auditGateHardening.test.ts
+  - tests/auditGateCli.test.ts
   - .forgejo/workflows/ci.yml
 ---
 # Intent: get the Dependency Audit green again without hiding real findings
