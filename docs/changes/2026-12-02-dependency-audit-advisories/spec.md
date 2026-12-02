@@ -92,3 +92,6 @@ linear: pending
   edge, and overrides convex's exact pin on ws 8.21.0. ws has one copy and convex is its
   only dependent, the bump stays inside ws 8.x, and `npm run verify` plus
   `npx convex --version` pass. The CLI's WebSocket path is not exercised by those checks.
+- **C7** If the gate ever runs from a folder inside an npm workspace, npm audits the
+  workspace root's lockfile while the gate judges the folder's own. The repo has no
+  workspaces and CI runs at the root.

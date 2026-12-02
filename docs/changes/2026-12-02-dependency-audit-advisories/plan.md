@@ -61,3 +61,7 @@ linear: pending
 - Three were accepted as trade-offs (spec C4–C6). The new tests live in
   `tests/auditGateHardening.test.ts` and `tests/auditGateCli.test.ts`, so evals E1's
   13-test file is unchanged in count. Both new files run under E8 (`npm run verify`).
+- Doubt cycle 2 found an npm-alias bypass and three cause-chain gaps, and an omit=dev
+  blind spot; all were fixed in red commit `test: pin doubt cycle 2 findings for the
+  audit gate`, then `fix(ci): close alias, cause-chain and omit=dev holes in the audit
+  gate`. The workspace-root case is spec C7.
