@@ -1,11 +1,11 @@
 ---
 change: 2026-12-02-dependency-audit-advisories
-status: draft
+status: accepted
 track: T3
 spec: ./spec.md
 plan: ./plan.md
 author: claude
-accepted_by:
+accepted_by: james
 linear: pending
 ---
 # Evals: dependency fixes and the audit gate
