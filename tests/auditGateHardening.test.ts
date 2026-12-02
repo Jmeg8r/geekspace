@@ -157,3 +157,32 @@ describe("evaluateAudit follows aliases and cause chains", () => {
     expect(result.accepted.map((f) => f.advisory)).toEqual([GHSA]);
   });
 });
+
+// From doubt cycle 3 (2026-12-02): a dependent is any package whose declared dependency
+// resolves to a copy of the module, whatever spec string it used.
+describe("evaluateAudit finds dependents by resolution, not by spec text", () => {
+  for (const spec of ["npm:tar", "NPM:tar@^7", "https://registry.npmjs.org/tar/-/tar-7.5.24.tgz", "github:isaacs/node-tar#v7.5.24"]) {
+    it(`blocks an unreviewed package that installs tar through "${spec}"`, () => {
+      const base = lock();
+      const packages = {
+        ...base.packages,
+        "node_modules/evil": { version: "1.0.0", dev: true, dependencies: { t: spec } },
+        "node_modules/evil/node_modules/t": { name: "tar", version: "7.5.24", dev: true },
+      };
+      const result = evaluateAudit(report({ severity: "high", via: [tarAdvisory("high")] }), { lockfileVersion: 3, packages }, [RULE]);
+      expect(result.accepted).toEqual([]);
+      expect(result.blocking[0].reason).toMatch(/evil/);
+    });
+  }
+
+  it("counts a package whose hoisted dependency resolves to the module under another name", () => {
+    const base = lock();
+    const packages = {
+      ...base.packages,
+      "node_modules/evil": { version: "1.0.0", dev: true, dependencies: { t: "npm:tar@7.5.24" } },
+      "node_modules/t": { name: "tar", version: "7.5.24", dev: true },
+    };
+    const result = evaluateAudit(report({ severity: "high", via: [tarAdvisory("high")] }), { lockfileVersion: 3, packages }, [RULE]);
+    expect(result.blocking[0].reason).toMatch(/evil/);
+  });
+});

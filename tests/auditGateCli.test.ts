@@ -71,4 +71,12 @@ describe.skipIf(process.platform === "win32")("audit-gate CLI", () => {
     expect(runGate(p).status).toBe(0);
     expect(fs.readFileSync(path.join(p.dir, "npm-args.txt"), "utf8").trim().split(" ")).toContain("--include=dev");
   });
+
+  it("asks npm to audit the lockfile itself, so a package-lock=false setting can't swap in node_modules", () => {
+    const p = project({ stdout: JSON.stringify(CLEAN), exitCode: 0 });
+    expect(runGate(p).status).toBe(0);
+    const args = fs.readFileSync(path.join(p.dir, "npm-args.txt"), "utf8").trim().split(" ");
+    expect(args).toContain("--package-lock-only");
+    expect(args).toContain("--package-lock=true");
+  });
 });
