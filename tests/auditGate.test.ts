@@ -17,7 +17,10 @@ function advisory(id: string, range: string, severity = "high") {
   return { source: 1, name: "tar", dependency: "tar", title: "t", url: `https://github.com/advisories/${id}`, severity, range };
 }
 
-function audit(vias: object[], extra: Record<string, object> = {}) {
+// The shape of one `npm audit --json` vulnerabilities entry that the gate reads.
+type VulnEntry = { name: string; severity: string; via: Array<string | ReturnType<typeof advisory>> };
+
+function audit(vias: VulnEntry["via"], extra: { [module: string]: VulnEntry } = {}) {
   return {
     vulnerabilities: { tar: { name: "tar", severity: "high", via: vias }, ...extra },
     metadata: { dependencies: { total: 800 } },
@@ -25,15 +28,16 @@ function audit(vias: object[], extra: Record<string, object> = {}) {
 }
 
 function lock(overrides: { tarVersion?: string; dev?: boolean; extraDependent?: boolean } = {}) {
-  const packages: Record<string, object> = {
+  const extra = overrides.extraDependent
+    ? { "node_modules/@scope/unpacker": { version: "1.0.0", dev: true, dependencies: { tar: "^7.0.0" } } }
+    : {};
+  const packages = {
     "": { dependencies: {} },
     "node_modules/tar": { version: overrides.tarVersion ?? "7.5.24", dev: overrides.dev ?? true },
     "node_modules/app-builder-lib": { version: "26.15.2", dev: true, dependencies: { tar: "^7.5.7" } },
     "node_modules/node-gyp": { version: "12.4.0", dev: true, dependencies: { tar: "^7.5.4" } },
+    ...extra,
   };
-  if (overrides.extraDependent) {
-    packages["node_modules/@scope/unpacker"] = { version: "1.0.0", dev: true, dependencies: { tar: "^7.0.0" } };
-  }
   return { lockfileVersion: 3, packages };
 }
 
