@@ -4,7 +4,7 @@ import { AUDIT_RULES, evaluateAudit, type AuditRule } from "../scripts/lib/audit
 // WHAT: the Dependency Audit gate blocks every high or critical advisory except ones a
 // reviewed rule accepts, and a rule holds only while the dependency graph it reviewed holds.
 
-const GHSA = "GHSA-aaaa-bbbb-cccc";
+const GHSA = "GHSA-2222-3333-4444";
 const RULE: AuditRule = {
   module: "tar",
   versions: ["7.5.24"],
@@ -50,8 +50,8 @@ describe("evaluateAudit", () => {
   });
 
   it("blocks an advisory no rule names", () => {
-    const result = evaluateAudit(audit([advisory("GHSA-zzzz-zzzz-zzzz", "<8.0.0")]), lock(), [RULE]);
-    expect(result.blocking.map((f) => f.advisory)).toEqual(["GHSA-zzzz-zzzz-zzzz"]);
+    const result = evaluateAudit(audit([advisory("GHSA-wwww-xxxx-9999", "<8.0.0")]), lock(), [RULE]);
+    expect(result.blocking.map((f) => f.advisory)).toEqual(["GHSA-wwww-xxxx-9999"]);
   });
 
   it("blocks a reviewed advisory whose range changed (a backport would show up here)", () => {
