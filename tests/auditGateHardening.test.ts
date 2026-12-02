@@ -105,3 +105,55 @@ describe("AUDIT_RULES reviewed table", () => {
     });
   });
 });
+
+// From doubt cycle 2 (2026-12-02): npm files an aliased package under its real name, and a
+// high entry must trace to a high or critical advisory somewhere along its cause chain.
+describe("evaluateAudit follows aliases and cause chains", () => {
+  const moderate = { source: 2, name: "x", dependency: "x", title: "m", url: "https://github.com/advisories/GHSA-3333-4444-5555", severity: "moderate", range: "*" };
+
+  it("blocks when an npm alias installs another copy of the module", () => {
+    const aliased = lock();
+    const packages = {
+      ...aliased.packages,
+      "": { dependencies: { tarx: "npm:tar@6.2.1" } },
+      "node_modules/tarx": { name: "tar", version: "6.2.1" },
+    };
+    const result = evaluateAudit(report({ severity: "high", via: [tarAdvisory("high")] }), { lockfileVersion: 3, packages }, [RULE]);
+    expect(result.accepted).toEqual([]);
+    expect(result.blocking.map((f) => f.advisory)).toEqual([GHSA]);
+  });
+
+  it("blocks a high entry whose only advisory is moderate", () => {
+    const audit = { vulnerabilities: { x: { name: "x", severity: "high", via: [moderate] } }, metadata: { vulnerabilities: { high: 1, critical: 0 }, dependencies: { total: 800 } } };
+    expect(evaluateAudit(audit, lock(), [RULE]).blocking).toHaveLength(1);
+  });
+
+  it("blocks two high entries that only point at each other", () => {
+    const audit = {
+      vulnerabilities: { a: { name: "a", severity: "high", via: ["b"] }, b: { name: "b", severity: "high", via: ["a"] } },
+      metadata: { vulnerabilities: { high: 2, critical: 0 }, dependencies: { total: 800 } },
+    };
+    expect(evaluateAudit(audit, lock(), [RULE]).blocking.map((f) => f.module).sort()).toEqual(["a", "b"]);
+  });
+
+  it("blocks a high entry that points only at a moderate entry", () => {
+    const audit = {
+      vulnerabilities: { a: { name: "a", severity: "high", via: ["x"] }, x: { name: "x", severity: "moderate", via: [moderate] } },
+      metadata: { vulnerabilities: { high: 1, critical: 0 }, dependencies: { total: 800 } },
+    };
+    expect(evaluateAudit(audit, lock(), [RULE]).blocking.map((f) => f.module)).toEqual(["a"]);
+  });
+
+  it("still passes a high entry that points at an accepted high advisory", () => {
+    const audit = {
+      vulnerabilities: {
+        tar: { name: "tar", severity: "high", via: [tarAdvisory("high")] },
+        "app-builder-lib": { name: "app-builder-lib", severity: "high", via: ["tar"] },
+      },
+      metadata: { vulnerabilities: { high: 2, critical: 0 }, dependencies: { total: 800 } },
+    };
+    const result = evaluateAudit(audit, lock(), [RULE]);
+    expect(result.blocking).toEqual([]);
+    expect(result.accepted.map((f) => f.advisory)).toEqual([GHSA]);
+  });
+});

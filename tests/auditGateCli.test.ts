@@ -20,7 +20,7 @@ function project(opts: { stdout: string; exitCode: number; lock?: object | null;
   const bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(dir, "audit-out.txt"), opts.stdout);
-  fs.writeFileSync(path.join(bin, "npm"), `#!/bin/sh\ncat "${path.join(dir, "audit-out.txt")}"\nexit ${opts.exitCode}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "npm"), `#!/bin/sh\necho "$@" > "${path.join(dir, "npm-args.txt")}"\ncat "${path.join(dir, "audit-out.txt")}"\nexit ${opts.exitCode}\n`, { mode: 0o755 });
   if (opts.lock !== null) fs.writeFileSync(path.join(dir, "package-lock.json"), JSON.stringify(opts.lock ?? LOCK));
   if (opts.shrinkwrap) fs.writeFileSync(path.join(dir, "npm-shrinkwrap.json"), JSON.stringify(opts.shrinkwrap));
   return { dir, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
@@ -64,5 +64,11 @@ describe.skipIf(process.platform === "win32")("audit-gate CLI", () => {
     const res = runGate(project({ stdout: JSON.stringify(CLEAN), exitCode: 0, lock: LOCK, shrinkwrap: { lockfileVersion: 3 } }));
     expect(res.status).toBe(1);
     expect(res.stderr).toMatch(/npm-shrinkwrap\.json/);
+  });
+
+  it("asks npm to include dev dependencies, so an omit=dev setting can't hide them", () => {
+    const p = project({ stdout: JSON.stringify(CLEAN), exitCode: 0 });
+    expect(runGate(p).status).toBe(0);
+    expect(fs.readFileSync(path.join(p.dir, "npm-args.txt"), "utf8").trim().split(" ")).toContain("--include=dev");
   });
 });
