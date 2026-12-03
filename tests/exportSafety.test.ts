@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { documentFromBlockNote } from "../electron/export/model.mjs";
 import { writeHtml } from "../electron/export/writers/html.mjs";
+import { exportFileName } from "../electron/export/names.mjs";
+import { writeText } from "../electron/export/writers/text.mjs";
 import { writeMarkdown } from "../electron/export/writers/markdown.mjs";
 
 // WHAT: limits, hostile content and nothing dropped silently (spec R4, R5, R10).
@@ -25,6 +27,10 @@ describe("hostile content", () => {
     const doc = make([{ type: "paragraph", content: [{ type: "link", href: 'https://e.com/"><img src=x onerror=1>', content: "c" }] }]);
     expect(writeHtml(doc)).not.toContain("<img");
     expect(writeMarkdown(doc)).not.toContain("<img");
+  });
+  it("does not let a typed ! turn the next link into an image", () => {
+    const md = writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "Look!", styles: {} }, { type: "link", href: "https://example.com/p.png", content: "picture" }] }]));
+    expect(md).toContain("Look\\![picture]");
   });
   it("never loads a remote image or links to this machine", () => {
     const doc = make([{ type: "image", props: { url: "https://evil.test/p.png", name: "p" } }, { type: "image", props: { url: "http://127.0.0.1:3210/api/storage/1", name: "q" } }]);
@@ -63,6 +69,23 @@ describe("limits", () => {
     const rows = Array.from({ length: 1000 }, (_, y) => ({ cells: y === 0 ? Array.from({ length: 2 }, () => ({ type: "tableCell", props: { colspan: 100, rowspan: 100 }, content: "x" })) : [] }));
     expect(() => writeMarkdown(make([{ type: "table", content: { type: "tableContent", rows } }]))).toThrow("table is too large");
   });
+  it("accepts a 100 by 11 table with one merged cell", () => {
+    const rows = Array.from({ length: 100 }, (_, y) => ({ cells: Array.from({ length: y === 1 ? 10 : 11 }, (_c, x) => ({ type: "tableCell", props: { rowspan: y === 0 && x === 0 ? 2 : 1 }, content: "x" })) }));
+    const md = writeMarkdown(make([{ type: "table", content: { type: "tableContent", rows } }]));
+    expect(md.split("\n").filter((l) => l.startsWith("|"))).toHaveLength(101);
+  });
+  it("handles 20000 spaces and 20000 blank lines in under 1 second of CPU time", () => {
+    const hostile = `a${" ".repeat(20_000)}b${"\n".repeat(20_000)}c`;
+    const doc = documentFromBlockNote({ title: hostile, content: JSON.stringify([
+      { type: "heading", content: hostile }, { type: "paragraph", content: hostile }, { type: "file", props: { name: hostile } },
+      { type: "table", content: { type: "tableContent", rows: [{ cells: [hostile] }] } }]) });
+    const started = process.cpuUsage();
+    writeMarkdown(doc);
+    writeText(doc);
+    exportFileName(hostile, "md");
+    const used = process.cpuUsage(started);
+    expect(used.user + used.system).toBeLessThan(1_000_000);
+  }, 120_000);
   it("refuses nesting past 100 levels instead of overflowing", () => {
     const levels = 101;
     const nested = '[{"type":"paragraph","children":'.repeat(levels) + "[]" + "}]".repeat(levels);
