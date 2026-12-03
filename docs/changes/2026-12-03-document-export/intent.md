@@ -1,0 +1,45 @@
+---
+change: 2026-12-03-document-export
+status: draft
+track: T2
+author: james
+accepted_by:
+linear: pending
+source: conversation
+build: not-started
+risk: medium
+risk_reason: "a bad export could lose content without saying so, overwrite a file, or copy private recordings into a plain file"
+touches:
+chatprd_review_status: not-run:draft not offered yet
+---
+# Intent: share and export documents
+
+## Problem
+Geekspace has no export. James wants Word and other formats from Docs, Knowledge, Day record
+and every other page that stores documents, and wants the local model to be able to export too.
+ARCHITECT drafted an `export_to_docx` tool; this change starts from that draft.
+
+## Proposed outcome
+A Share button on each document screen offers the formats that fit it. ARCHITECT, on the local
+model or Claude, can export a saved document when asked. Files are made on this computer.
+
+## Affected users and systems
+React pages, the Electron main process and preload, Convex (one index, two read queries),
+both ARCHITECT lanes, Mac and Windows packaging.
+
+## Constraints
+- Conversion is ordinary code. A model never rewrites the content.
+- Nothing is uploaded. Nothing is overwritten by the agent.
+- The page gets one narrow export API, not general file access.
+- Repo is MIT, so no GPL exporter.
+
+## Out of scope
+Public links, online sharing, scheduled or bulk export, importing Word files, slides.
+Also left out, for James to overrule: whole databases (CSV), Reader articles (held by the
+separate aib-reader program), and uploaded PDF/Office/image conversion (original copy only).
+
+## Success signals
+The acceptance checks in spec.md pass on Mac and Windows.
+
+## Open questions
+- May ARCHITECT export Day records? Draft answer: no; the Share button only.

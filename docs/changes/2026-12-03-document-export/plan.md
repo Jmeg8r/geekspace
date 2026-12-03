@@ -1,0 +1,66 @@
+---
+change: 2026-12-03-document-export
+status: draft
+track: T2
+intent: ./intent.md
+linear: pending
+---
+# Plan: share and export documents
+
+Checked against origin/main at 1ce2d1a.
+
+## Decisions most likely to change
+1. Agent export lives in Electron, not the MCP server. Cost: Claude Code and ChatPRD cannot use it.
+2. Day record is button-only. Cost: ARCHITECT must tell you to press Share.
+3. Agent files go in the app's data folder, which avoids a macOS Downloads/Documents permission
+   prompt and iCloud copies. Cost: harder to find, hence "Show in folder".
+4. One `export_document` tool replaces `export_to_docx`. Cost: differs from ARCHITECT's draft.
+
+## Files that change
+| Area | Files |
+|---|---|
+| New core | `electron/export/`: `model.mjs`, `sources.mjs`, `names.mjs`, `writers/{markdown,html,text,docx,pdf}.mjs`, `service.mjs`, `ipc.mjs`, `agentTool.mjs`, with `.d.mts` where tests import |
+| Electron | `main.mjs`, `preload.cjs`, `architect.mjs`, `architectLocal.mjs` |
+| Convex | `schema.ts` (meetings `by_pageId` index), `meetings.ts` (`getByPage`), `assistant.ts` (paged transcripts, paged screenshot text) |
+| UI, new | `src/components/common/ShareMenu.tsx`, `src/lib/exportBridge.ts` |
+| UI, button added | `PageView`, `RowPeek`, `MeetingsView`, `DocViewer`, `DayRecordView`, `KnowledgePage`, `AgentPanel` |
+| Saves | `Editor.tsx`, `documentSaves.ts` (flush before export) |
+| Other | `package.json`, lockfile, `docs/USER-GUIDE.md`, `tests/export*.test.ts` |
+
+## Order of work
+One PR each. Within each: failing test commit, then code, `npm run verify`, Codex, merge.
+
+1. **Core, Markdown, HTML, text.** → verify: the 14-block fixture passes for all three; name and limit tests.
+2. **Word.** Add `docx`, pinned to a version old enough for Safe-chain and checked against OSV
+   (latest on 2026-12-03 is 9.16.2, released 2026-11-28). → verify: unzip, check headings, lists, boxes, header; open in Word.
+3. **PDF.** → verify: text and page count; blocked-network and script fixtures; emoji render.
+4. **Save path and Share on doc pages and rows.** IPC, preload, dialog, flush, share sheet.
+   → verify: A3, A4; live use of the dev app.
+5. **Meetings, Docs, Knowledge.** → verify: header appears once; edited notes keep edits; uploads offer the right formats.
+6. **Day record.** → verify: 501-row test; option off by default; notice shown.
+7. **ARCHITECT, both lanes.** Tool, allowlist, system prompt, Show in folder.
+   → verify: one real Ollama run and one Claude run; path tests; MCP tool list is unchanged.
+8. **Packaging and guide.** → verify: `npm run package` on the Mac and `npm run package:win` on the
+   Alienware; install, export Word and PDF on each.
+
+PRs 5, 6 and 7 all edit `main.mjs` or `preload.cjs`, so they go in order.
+
+## Risks
+- **Lost content:** unknown blocks keep text and warn; the fixture fails if BlockNote adds a block type.
+- **Old text exported:** the editor waits 600 ms before queueing a save. `flush()` resolves even
+  when a save fails or is held, so check `error()`, `hasUnsaved()` and the conflict state after it.
+- **Local model picks the wrong id:** flat arguments, and errors tell it to look the id up again.
+- **Claude lane finds fewer meetings:** its allowlist lacks `list_meetings`, `get_meeting` and
+  `search_workspace`. It can still export a notes page. Widening that is a separate choice.
+- **Schema change:** adding an index is additive; check function sync on a copy of real data.
+
+## Proof
+`npm run verify`; `node scripts/audit-gate.mjs`; the rows in evals.md; screenshots of all six
+Share surfaces; opened Word and PDF files on both systems.
+
+## Options not taken
+- BlockNote's exporters: GPL or paid.
+- python-docx, Pandoc, LibreOffice: each needs another program installed.
+- `html-to-docx`: less control over lists, checkboxes and styles.
+- A PDF library: needs bundled fonts for emoji; Electron already has an engine.
+- Letting the model write the file: it can change or drop words.
