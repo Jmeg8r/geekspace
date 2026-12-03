@@ -72,6 +72,18 @@ describe("markdown", () => {
     expect(reads).toBeLessThanOrEqual(20000);
   });
 
+  it("escapes Markdown signs at a line start made by an earlier run", () => {
+    const after = (text: string) => writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "first\n", styles: {} }, { type: "text", text, styles: { textColor: "red" } }] }]));
+    expect(after("# heading")).toContain("\\# heading");
+    expect(after("- item")).toContain("\\- item");
+    expect(after("1. item")).toContain("1\\. item");
+  });
+
+  it("encodes a pipe in a link address inside a table", () => {
+    const cell = [{ type: "link", href: "https://example.com/a|b", content: "Read" }];
+    expect(writeMarkdown(make([{ type: "table", content: { type: "tableContent", rows: [{ cells: [cell, "kept"] }] } }]))).toContain("| [Read](<https://example.com/a%7Cb>) | kept |");
+  });
+
   it("puts spaces outside bold markers", () => {
     expect(writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "hi ", styles: { bold: true } }, { type: "text", text: "you", styles: {} }] }]))).toContain("**hi** you");
   });
