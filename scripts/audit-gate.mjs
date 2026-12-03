@@ -32,11 +32,23 @@ const lockPath = path.join(projectDir, lockName);
 
 // Windows: npm is a .cmd shim, which Node only spawns through a shell. The arguments are
 // fixed, so no outside input reaches that shell.
-// --include=dev: an omit=dev setting (NODE_ENV=production, .npmrc) would otherwise drop the
-// dev tree from the audit while the report still looks complete.
-// --package-lock-only and --package-lock=true: audit exactly the lockfile the gate judges,
-// even when a package-lock=false setting would make npm read node_modules instead.
-const NPM_AUDIT_ARGS = ["audit", "--json", "--include=dev", "--package-lock-only", "--package-lock=true"];
+// Each flag overrides an inherited npm setting (env, .npmrc) that would quietly shrink the
+// audit while metadata.dependencies.total still counts the whole tree:
+// - --offline=false: offline=true skips the advisory request and reports nothing.
+// - --include=dev|optional|peer: an omit setting (NODE_ENV=production, .npmrc) drops that
+//   dependency type from the request.
+// - --package-lock-only, --package-lock=true: audit exactly the lockfile the gate judges, even
+//   when package-lock=false would make npm read node_modules instead.
+const NPM_AUDIT_ARGS = [
+  "audit",
+  "--json",
+  "--offline=false",
+  "--include=dev",
+  "--include=optional",
+  "--include=peer",
+  "--package-lock-only",
+  "--package-lock=true",
+];
 const res = spawnSync("npm", NPM_AUDIT_ARGS, {
   cwd: projectDir,
   encoding: "utf8",
