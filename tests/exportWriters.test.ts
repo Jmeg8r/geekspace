@@ -84,6 +84,19 @@ describe("markdown", () => {
     expect(writeMarkdown(make([{ type: "table", content: { type: "tableContent", rows: [{ cells: [cell, "kept"] }] } }]))).toContain("| [Read](<https://example.com/a%7Cb>) | kept |");
   });
 
+  it("joins touching code runs that differ only in color, so no tag escapes the code", () => {
+    const code = (text: string, textColor = "default") => ({ type: "text", text, styles: { code: true, textColor } });
+    const md = writeMarkdown(make([{ type: "paragraph", content: [code("a"), code("`", "red"), code("<img src=x>")] }]));
+    expect(md).toBe("# My page\n\n``a`<img src=x>``\n");
+  });
+
+  it("uses tags where Markdown markers would touch other text", () => {
+    const md = writeMarkdown(make([{ type: "paragraph", content: [
+      { type: "text", text: "a", styles: { bold: true } }, { type: "text", text: "b", styles: { italic: true } },
+      { type: "text", text: "c", styles: { strike: true } }, { type: "text", text: "d", styles: {} }] }]));
+    expect(md).toContain("<strong>a</strong><em>b</em><s>c</s>d");
+  });
+
   it("puts spaces outside bold markers", () => {
     expect(writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "hi ", styles: { bold: true } }, { type: "text", text: "you", styles: {} }] }]))).toContain("**hi** you");
   });
@@ -96,6 +109,11 @@ describe("markdown", () => {
 });
 
 describe("html", () => {
+  it("shows saved line breaks in every text element", () => {
+    const html = writeHtml(make([]));
+    expect(html).toContain("h1,h2,h3,h4,h5,h6,blockquote,p,li,th,td{white-space:pre-wrap}");
+  });
+
   it("keeps the structure of each block", () => {
     const html = writeHtml(make(ALL_BLOCKS, ["Recorded: Dec 3"]));
     for (const part of ["<h1>My page</h1>", "<h2>Section two</h2>", "<h6>Section six</h6>", "<strong>bold</strong>", "<u>under</u>", "<s>struck</s>",
