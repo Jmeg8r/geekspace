@@ -1,9 +1,9 @@
 ---
 change: 2026-12-03-document-export
-status: draft
+status: accepted
 track: T2
 intent: ./intent.md
-accepted_by:
+accepted_by: claude
 linear: pending
 skills_in_force: []
 claude_config_sha: 2935a9c
