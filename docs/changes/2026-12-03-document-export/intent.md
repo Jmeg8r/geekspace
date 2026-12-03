@@ -1,9 +1,9 @@
 ---
 change: 2026-12-03-document-export
-status: draft
+status: accepted
 track: T2
 author: james
-accepted_by:
+accepted_by: claude
 linear: pending
 source: conversation
 build: not-started
