@@ -1,7 +1,7 @@
 // WHAT: writes an export document as Markdown (GitHub style).
 // WHY: text is escaped so that words which look like Markdown or HTML stay words.
 import { tableGrid } from "../model.mjs";
-import { eachNumbered, mediaLabel, plain } from "./common.mjs";
+import { eachNumbered, mediaLabel } from "./common.mjs";
 
 const LIST = new Set(["bulletListItem", "numberedListItem", "checkListItem", "toggleListItem"]);
 
@@ -23,16 +23,22 @@ function codeSpan(text) {
 
 const target = (href) => `<${href.replace(/[<>\s]/g, encodeURIComponent)}>`;
 
-function inline(runs) {
+function inline(runs, inTable = false) {
+  // True while everything so far is a bare number ("1"), which a "." in the next run would
+  // turn into a list. Carried along, so a long paragraph is read once, not once per run.
+  let onlyNumber = false;
   return runs.map((run, i) => {
+    const { text } = run;
+    const afterNumber = onlyNumber;
+    onlyNumber = i === 0 ? /^\s*\d+$/.test(text) : onlyNumber && /^\d*$/.test(text);
     // Markers must touch the words, so outer spaces move outside them.
-    const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(run.text);
-    if (core === "") return i === 0 ? "" : run.text;
-    // Only the first run starts a line, except that a number split across runs ("1" + ". x")
-    // would still read as a list.
+    const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+    if (core === "") return i === 0 ? "" : text;
+    // Only the first run starts a line.
     const startsLine = i === 0;
-    const afterNumber = /^\s*\d+$/.test(plain(runs.slice(0, i)));
-    let out = run.code ? codeSpan(core) : startsLine ? escape(core) : escape(`x${core}`).slice(1);
+    // Tables split on a pipe even inside code.
+    const code = () => (inTable ? codeSpan(core).replace(/\|/g, "\\|") : codeSpan(core));
+    let out = run.code ? code() : startsLine ? escape(core) : escape(`x${core}`).slice(1);
     if (afterNumber && before === "" && !run.code) out = out.replace(/^[.)]/, "\\$&");
     if (run.bold) out = `**${out}**`;
     if (run.italic) out = `*${out}*`;
@@ -48,7 +54,7 @@ const lines = (runs) => inline(runs).replace(/\n/g, "\\\n");
 const oneLine = (runs) => inline(runs).replace(/\s*\n\s*/g, " ");
 
 function table(block) {
-  const grid = tableGrid(block.rows).map((row) => row.map((cell) => inline(cell).replace(/\n/g, "<br>").trim()));
+  const grid = tableGrid(block.rows).map((row) => row.map((cell) => inline(cell, true).replace(/\n/g, "<br>").trim()));
   if (grid.length === 0) return "";
   const row = (cells) => `| ${cells.join(" | ")} |`;
   return [row(grid[0]), row(grid[0].map(() => "---")), ...grid.slice(1).map(row)].join("\n");
@@ -115,6 +121,6 @@ function render(blocks) {
 
 export function writeMarkdown(doc) {
   const meta = doc.header.map((line) => `*${escape(line)}*`).join("  \n");
-  const title = `# ${escape(plain([{ text: doc.title }])).replace(/\s*\n\s*/g, " ")}`;
+  const title = `# ${escape(doc.title).replace(/\s*\n\s*/g, " ")}`;
   return `${[title, meta, render(doc.blocks)].filter(Boolean).join("\n\n")}\n`;
 }
