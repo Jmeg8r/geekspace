@@ -24,7 +24,27 @@ function codeSpan(text) {
 
 const target = (href) => `<${href.replace(/[<>|\s]/g, encodeURIComponent)}>`;
 
-function inline(runs, inTable = false) {
+const STYLES = ["bold", "italic", "underline", "strike", "code", "href"];
+
+/** Joins neighbours that look the same in Markdown (colors do not show): two code spans side by
+ * side would otherwise share their backticks, and text between them could leave the code. */
+function joined(runs) {
+  const out = [];
+  let parts = [];
+  runs.forEach((run, i) => {
+    parts.push(run.text);
+    const next = runs[i + 1];
+    if (next && STYLES.every((key) => run[key] === next[key])) return;
+    out.push({ ...run, text: parts.join("") });
+    parts = [];
+  });
+  return out;
+}
+
+const isSpaceOrEdge = (char) => char === undefined || char.trim() === "";
+
+function inline(source, inTable = false) {
+  const runs = joined(source);
   return runs.map((run, i) => {
     const { text } = run;
     // Markers must touch the words, so outer spaces move outside them.
@@ -37,9 +57,13 @@ function inline(runs, inTable = false) {
     // Every run is escaped as if it began a line: an earlier run may end in a line break, or in
     // a number that a leading "." would turn into a list. A spare backslash does not show.
     let out = run.code ? code() : escape(core).replace(/^[.)]/, "\\$&");
-    if (run.bold) out = `**${out}**`;
-    if (run.italic) out = `*${out}*`;
-    if (run.strike) out = `~~${out}~~`;
+    // Markers that touch other text can be misread, so tags are used there instead.
+    const apart =
+      (before !== "" || isSpaceOrEdge(runs[i - 1]?.text.at(-1))) && (after !== "" || isSpaceOrEdge(runs[i + 1]?.text[0]));
+    const wrap = (mark, tag) => (apart ? `${mark}${out}${mark}` : `<${tag}>${out}</${tag}>`);
+    if (run.bold) out = wrap("**", "strong");
+    if (run.italic) out = wrap("*", "em");
+    if (run.strike) out = wrap("~~", "s");
     if (run.underline) out = `<u>${out}</u>`;
     if (run.href) out = `[${out}](${target(run.href)})`;
     // Four spaces at the start of a line would mean code.

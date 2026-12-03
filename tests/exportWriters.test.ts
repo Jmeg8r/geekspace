@@ -116,7 +116,7 @@ describe("html", () => {
 
   it("keeps the structure of each block", () => {
     const html = writeHtml(make(ALL_BLOCKS, ["Recorded: Dec 3"]));
-    for (const part of ["<h1>My page</h1>", "<h2>Section two</h2>", "<h6>Section six</h6>", "<strong>bold</strong>", "<u>under</u>", "<s>struck</s>",
+    for (const part of ["<h1>My page</h1>", "<h2>Section two</h2>", "<h6>Section six</h6>", "<strong>bold </strong>", "<u>under </u>", "<s>struck </s>",
       '<a href="https://example.com/a">site</a>', "<li>Bullet one<ul><li>Bullet nested</li></ul></li><li>Bullet two</li>",
       '<ol start="3"><li>Number three</li><li>Number four</li></ol>', "☑ Done item", "☐ Open item", "<blockquote>Quoted</blockquote>",
       "b &lt; 2", "<th>Head A</th>", "<hr>", "Recorded: Dec 3"])
