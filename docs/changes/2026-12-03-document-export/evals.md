@@ -21,3 +21,4 @@ note: written with the draft plan on 2026-12-03; rows map to spec.md; red SHAs a
 | E10 | R6 (A4) | Word and PDF open from the packaged Mac app | james-check | - | release PR comment with screenshots |
 | E11 | R6 (A4) | Word and PDF open from the Alienware install | james-check | - | release PR comment with screenshots |
 | E12 | R7 (A5) | Local model exports a real notes page | james-check | - | PR 7 comment with file path and tool frame |
+| E13 | R2, R4 (A2) | PDF text, page count and emoji | command | npx vitest run tests/exportPdf.test.ts | 0 |
