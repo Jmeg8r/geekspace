@@ -4,8 +4,17 @@ import { eachNumbered, mediaLabel, onOneLine } from "./common.mjs";
 
 const LIST = new Set(["bulletListItem", "numberedListItem", "checkListItem", "toggleListItem"]);
 
+/** A link's address goes once, after all its words: bold inside a link makes several runs. */
 function withHref(runs) {
-  return runs.map((r) => (r.href && r.href !== r.text ? `${r.text} (${r.href})` : r.text)).join("");
+  let label = "";
+  return runs.map((run, i) => {
+    if (!run.href) return run.text;
+    label += run.text;
+    if (runs[i + 1]?.href === run.href) return run.text;
+    const address = label === run.href ? "" : ` (${run.href})`;
+    label = "";
+    return run.text + address;
+  }).join("");
 }
 
 function body(block, number) {

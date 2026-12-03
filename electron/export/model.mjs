@@ -96,10 +96,11 @@ function createReader() {
   }
 
   function table(content) {
-    const source = isObject(content) && Array.isArray(content.rows) ? content.rows : [];
-    const rows = source.map((row) => {
+    if (!isObject(content) || !Array.isArray(content.rows)) throw new Error(UNREADABLE);
+    const rows = content.rows.map((row) => {
       count();
-      return (Array.isArray(row?.cells) ? row.cells : []).map((cell) => {
+      if (!Array.isArray(row?.cells)) throw new Error(UNREADABLE);
+      return row.cells.map((cell) => {
         count();
         const props = isObject(cell) && isObject(cell.props) ? cell.props : {};
         const inner = isObject(cell) && cell.type === "tableCell" ? cell.content : cell;
@@ -108,8 +109,7 @@ function createReader() {
     });
     // Lays the table out once now, so one that is too large is refused before any writer runs.
     tableGrid(rows);
-    if (!isObject(content)) warnings.add("A table could not be read and was exported empty.");
-    const headerRows = Number.isInteger(content?.headerRows) ? content.headerRows : 0;
+    const headerRows = Number.isInteger(content.headerRows) ? content.headerRows : 0;
     return { rows, headerRows };
   }
 
