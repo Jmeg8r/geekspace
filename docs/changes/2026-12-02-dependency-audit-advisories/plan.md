@@ -72,3 +72,8 @@ linear: pending
   `fix(ci): find audit gate dependents by resolution and audit the lockfile`. No fourth
   cycle was run; the remaining independent review is Codex (a different model family)
   at SHIP.
+- Codex review of a118d98 (FAIL, PR 124 comment 36990): an inherited offline=true
+  skips the advisory request (the pre-fix CLI reported 0 accepted, 0 blocking under
+  `npm_config_offline=true`), and omit=optional or omit=peer drop packages. Fixed in red
+  commit `test: require the audit gate to force npm online with every dependency type`,
+  then `fix(ci): force npm online and audit every dependency type in the gate`.
