@@ -1,6 +1,6 @@
 ---
 change: 2026-12-03-document-export
-status: draft
+status: accepted
 track: T2
 intent: ./intent.md
 linear: pending
