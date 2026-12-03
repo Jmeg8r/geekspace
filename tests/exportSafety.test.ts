@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { documentFromBlockNote } from "../electron/export/model.mjs";
+import { writeHtml } from "../electron/export/writers/html.mjs";
+import { writeMarkdown } from "../electron/export/writers/markdown.mjs";
+
+// WHAT: limits, hostile content and nothing dropped silently (spec R4, R5, R10).
+const make = (blocks: object[]) => documentFromBlockNote({ title: "T", content: JSON.stringify(blocks) });
+
+describe("hostile content", () => {
+  it("escapes HTML everywhere text can appear", () => {
+    const x = "<script>alert(1)</script>";
+    const doc = documentFromBlockNote({ title: x, header: [x], content: JSON.stringify([
+      { type: "paragraph", content: x }, { type: "codeBlock", content: x }, { type: "file", props: { name: x, caption: x } },
+      { type: "table", content: { type: "tableContent", rows: [{ cells: [x] }] } }]) });
+    expect(writeHtml(doc)).not.toContain("<script");
+    expect(writeMarkdown(doc).replace(/```[\s\S]*?```/g, "")).not.toContain("<script");
+  });
+  it("drops unsafe link targets but keeps their text and warns", () => {
+    const doc = make([{ type: "paragraph", content: [{ type: "link", href: "javascript:alert(1)", content: "click" }] }]);
+    expect(writeHtml(doc)).toContain("click");
+    expect(writeHtml(doc) + writeMarkdown(doc)).not.toContain("javascript:");
+    expect(doc.warnings).toEqual(["A link with an unsafe address was exported as plain text."]);
+  });
+  it("cannot break out of an attribute or a Markdown link", () => {
+    const doc = make([{ type: "paragraph", content: [{ type: "link", href: 'https://e.com/"><img src=x onerror=1>', content: "c" }] }]);
+    expect(writeHtml(doc)).not.toContain("<img");
+    expect(writeMarkdown(doc)).not.toContain("<img");
+  });
+  it("never loads a remote image or links to this machine", () => {
+    const doc = make([{ type: "image", props: { url: "https://evil.test/p.png", name: "p" } }, { type: "image", props: { url: "http://127.0.0.1:3210/api/storage/1", name: "q" } }]);
+    expect(writeHtml(doc)).not.toContain("<img");
+    expect(writeHtml(doc) + writeMarkdown(doc)).not.toContain("127.0.0.1");
+    expect(doc.warnings).toHaveLength(2);
+  });
+});
+
+describe("nothing lost silently", () => {
+  it("keeps an unknown block's text and children, and warns", () => {
+    const doc = make([{ type: "mystery", content: "kept", children: [{ type: "paragraph", content: "kid" }] }]);
+    const md = writeMarkdown(doc);
+    expect(md).toContain("kept");
+    expect(md).toContain("kid");
+    expect(doc.warnings[0]).toContain("mystery");
+  });
+  it("refuses content it cannot read", () => {
+    for (const bad of ["{", "{}", "null"]) expect(() => documentFromBlockNote({ title: "T", content: bad })).toThrow("cannot be read");
+  });
+  it("exports an empty page", () => {
+    expect(writeMarkdown(documentFromBlockNote({ title: "T", content: undefined }))).toBe("# T\n");
+  });
+});
+
+describe("limits", () => {
+  it("accepts 10000 blocks and refuses 10001", () => {
+    const of = (n: number) => Array.from({ length: n }, () => ({ type: "divider" }));
+    expect(make(of(10000)).blocks).toHaveLength(10000);
+    expect(() => make(of(10001))).toThrow("10000 blocks");
+  });
+  it("refuses content over 25 MB", () => {
+    expect(() => documentFromBlockNote({ title: "T", content: " ".repeat(25 * 1024 * 1024 + 1) })).toThrow("25 MB");
+  });
+  it("refuses nesting past 100 levels instead of overflowing", () => {
+    let b: object = { type: "paragraph", content: "x" };
+    for (let i = 0; i < 101; i++) b = { type: "paragraph", content: "x", children: [b] };
+    expect(() => make([b])).toThrow("nested too deeply");
+  });
+});
