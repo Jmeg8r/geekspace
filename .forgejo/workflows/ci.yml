@@ -75,5 +75,7 @@ jobs:
             exit 1
           fi
 
-      - name: Full-tree dependency audit
-        run: npm audit --audit-level=high
+      # Blocks every high/critical advisory except reviewed ones that have no usable fix;
+      # see scripts/lib/auditGate.mjs and docs/changes/2026-12-02-dependency-audit-advisories/.
+      - name: Full-tree dependency audit (reviewed exceptions only)
+        run: node scripts/audit-gate.mjs
