@@ -32,7 +32,7 @@ describe("markdown", () => {
   it("keeps the structure of each block", () => {
     const md = writeMarkdown(make(ALL_BLOCKS, ["Recorded: Dec 3", "Duration: 52m 47s"]));
     for (const part of ["# My page\n\n*Recorded: Dec 3*  \n*Duration: 52m 47s*\n", "## Section two", "###### Section six",
-      "**bold**", "*italic*", "<u>under</u>", "~~struck~~", "`code()`", "[site](<https://example.com/a>)",
+      "**bold**", "*italic*", "<u>under</u>", "~~struck~~", "`code() `", "[site](<https://example.com/a>)",
       "- Bullet one\n  - Bullet nested\n- Bullet two", "3. Number three\n4. Number four", "- [x] Done item\n- [ ] Open item",
       "> Quoted", "````js\nconst a = 1;\n```\nb < 2\n````", "| Head A | Head B |\n| --- | --- |\n| a\\|b | cell |", "\n---\n"])
       expect(md).toContain(part);

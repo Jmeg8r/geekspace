@@ -18,7 +18,9 @@ const longestTicks = (text) => (text.match(/`+/g) ?? []).reduce((most, ticks) =>
 
 function codeSpan(text) {
   const ticks = "`".repeat(longestTicks(text) + 1);
-  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  // Readers strip one space from each end when both ends have one, so one is added to survive it.
+  const stripped = text.startsWith(" ") && text.endsWith(" ") && text.trim() !== "";
+  const pad = stripped || text.startsWith("`") || text.endsWith("`") ? " " : "";
   return `${ticks}${pad}${text.replace(/\n/g, " ")}${pad}${ticks}`;
 }
 
@@ -47,10 +49,10 @@ function inline(source, inTable = false) {
   const runs = joined(source);
   return runs.map((run, i) => {
     const { text } = run;
-    // Markers must touch the words, so outer spaces move outside them.
-    const core = text.trim();
-    const before = text.slice(0, text.length - text.trimStart().length);
-    const after = text.slice(text.trimEnd().length);
+    // Markers must touch the words, so outer spaces move outside them. Code keeps its own.
+    const core = run.code ? text : text.trim();
+    const before = run.code ? "" : text.slice(0, text.length - text.trimStart().length);
+    const after = run.code ? "" : text.slice(text.trimEnd().length);
     if (core === "") return i === 0 ? "" : text;
     // Tables split on a pipe even inside code.
     const code = () => (inTable ? codeSpan(core).replace(/\|/g, "\\|") : codeSpan(core));
@@ -118,6 +120,7 @@ function body(block) {
 function render(blocks) {
   let out = "";
   let previous;
+  let previousNumber = 0;
   eachNumbered(blocks, (block, number) => {
     const isList = LIST.has(block.type);
     let text;
@@ -133,9 +136,13 @@ function render(blocks) {
       // Markdown has no nesting outside lists (four spaces would mean code), so children follow.
       text = [body(block), render(block.children)].filter(Boolean).join("\n\n");
     }
-    if (previous) out += isList && LIST.has(previous.type) ? "\n" : "\n\n";
+    // Without a break, "1." then "5." reads as one list: 1, 2. A comment is Markdown's list break.
+    const restarts = previousNumber > 0 && block.start !== undefined && block.start !== previousNumber + 1;
+    if (restarts) out += "\n\n<!-- -->\n\n";
+    else if (previous) out += isList && LIST.has(previous.type) ? "\n" : "\n\n";
     out += text;
     previous = block;
+    previousNumber = number;
   });
   return out;
 }

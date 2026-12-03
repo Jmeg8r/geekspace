@@ -15,7 +15,6 @@ const MAX_SOURCE_BYTES = MAX_SOURCE_MB * 1024 * 1024;
 const MAX_BLOCKS = 10_000;
 const MAX_DEPTH = 100;
 const MAX_HEADING_LEVEL = 6;
-const MAX_SPAN = 100;
 const MAX_GRID = 100_000;
 const MEDIA = new Set(["image", "video", "audio", "file"]);
 const COLORS = new Set(["gray", "brown", "red", "orange", "yellow", "green", "blue", "purple", "pink"]);
@@ -104,7 +103,7 @@ function createReader() {
         count();
         const props = isObject(cell) && isObject(cell.props) ? cell.props : {};
         const inner = isObject(cell) && cell.type === "tableCell" ? cell.content : cell;
-        return { runs: tint(runs(inner), props), colspan: whole(props.colspan, 1, MAX_SPAN), rowspan: whole(props.rowspan, 1, MAX_SPAN) };
+        return { runs: tint(runs(inner), props), colspan: whole(props.colspan, 1, Infinity), rowspan: whole(props.rowspan, 1, Infinity) };
       });
     });
     // Lays the table out once now, so one that is too large is refused before any writer runs.
@@ -194,13 +193,13 @@ export function tableGrid(rows) {
     let x = 0;
     for (const cell of cells) {
       while (isHeld(x)) line[x++] = [];
+      // Checked before the cell is laid out: a few merged cells can cover millions of positions.
+      if ((x + cell.colspan) * rows.length > MAX_GRID) throw new Error("A table is too large to export.");
       for (let dx = 0; dx < cell.colspan; dx++) {
         line[x + dx] = dx === 0 ? cell.runs : [];
         next[x + dx] = Math.max(next[x + dx] ?? 0, cell.rowspan - 1);
       }
       x += cell.colspan;
-      // Stops while still small: merged cells can make a few cells cover millions of positions.
-      if (x * rows.length > MAX_GRID) throw new Error("A table is too large to export.");
     }
     held.splice(0, held.length, ...next);
     return line;
