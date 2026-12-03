@@ -1,0 +1,4 @@
+// WHAT: types for export file names, so tests/ can import them.
+export type ExportFormat = "docx" | "pdf" | "md" | "html" | "txt";
+export const EXPORT_FORMATS: ExportFormat[];
+export function exportFileName(title: string, format: ExportFormat): string;
