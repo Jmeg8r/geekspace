@@ -45,6 +45,12 @@ describe("markdown", () => {
     expect(md).toContain("\\# no \\*stars\\*");
   });
 
+  it("does not turn indented or split text into code or a list", () => {
+    expect(writeMarkdown(make([{ type: "paragraph", content: "    four spaces" }]))).toBe("# My page\n\nfour spaces\n");
+    const split = [{ type: "text", text: "1", styles: {} }, { type: "text", text: ". not a list", styles: { textColor: "red" } }];
+    expect(writeMarkdown(make([{ type: "paragraph", content: split }]))).toContain("1\\. not a list");
+  });
+
   it("puts spaces outside bold markers", () => {
     expect(writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "hi ", styles: { bold: true } }, { type: "text", text: "you", styles: {} }] }]))).toContain("**hi** you");
   });

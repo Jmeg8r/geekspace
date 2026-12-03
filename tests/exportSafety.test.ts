@@ -59,9 +59,14 @@ describe("limits", () => {
   it("refuses content over 25 MB", () => {
     expect(() => documentFromBlockNote({ title: "T", content: " ".repeat(25 * 1024 * 1024 + 1) })).toThrow("25 MB");
   });
+  it("refuses a table whose merged cells make a grid over 100000 positions", () => {
+    const rows = Array.from({ length: 1000 }, (_, y) => ({ cells: y === 0 ? Array.from({ length: 2 }, () => ({ type: "tableCell", props: { colspan: 100, rowspan: 100 }, content: "x" })) : [] }));
+    expect(() => writeMarkdown(make([{ type: "table", content: { type: "tableContent", rows } }]))).toThrow("table is too large");
+  });
   it("refuses nesting past 100 levels instead of overflowing", () => {
-    let b: object = { type: "paragraph", content: "x" };
-    for (let i = 0; i < 101; i++) b = { type: "paragraph", content: "x", children: [b] };
-    expect(() => make([b])).toThrow("nested too deeply");
+    const levels = 101;
+    const nested = '[{"type":"paragraph","children":'.repeat(levels) + "[]" + "}]".repeat(levels);
+    expect(documentFromBlockNote({ title: "T", content: '[{"type":"paragraph","children":'.repeat(100) + "[]" + "}]".repeat(100) }).blocks).toHaveLength(1);
+    expect(() => documentFromBlockNote({ title: "T", content: nested })).toThrow("nested too deeply");
   });
 });

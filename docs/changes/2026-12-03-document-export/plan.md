@@ -64,3 +64,9 @@ Share surfaces; opened Word and PDF files on both systems.
 - `html-to-docx`: less control over lists, checkboxes and styles.
 - A PDF library: needs bundled fonts for emoji; Electron already has an engine.
 - Letting the model write the file: it can change or drop words.
+
+## Deviations
+- The plan documents ship in the same PR as step 1, to save a review round.
+- File names are also held to 200 UTF-8 bytes: 120 Chinese characters is 360 bytes and APFS allows 255.
+- A table whose merged cells could cover over 100,000 positions is refused, so it cannot freeze the app.
+- Until image loading lands (step 4), an image is exported by name, with a warning.

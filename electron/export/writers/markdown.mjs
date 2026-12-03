@@ -1,0 +1,120 @@
+// WHAT: writes an export document as Markdown (GitHub style).
+// WHY: text is escaped so that words which look like Markdown or HTML stay words.
+import { tableGrid } from "../model.mjs";
+import { eachNumbered, mediaLabel, plain } from "./common.mjs";
+
+const LIST = new Set(["bulletListItem", "numberedListItem", "checkListItem", "toggleListItem"]);
+
+const escape = (text) =>
+  text
+    .replace(/[\\`*_[\]>|~&]/g, "\\$&")
+    // An entity, not a backslash: a viewer that ignores Markdown escapes must not see a tag.
+    .replace(/</g, "&lt;")
+    .replace(/^(\s*)([#+=-])/gm, "$1\\$2")
+    .replace(/^(\s*\d+)([.)])/gm, "$1\\$2");
+
+const longestTicks = (text) => Math.max(0, ...(text.match(/`+/g) ?? []).map((t) => t.length));
+
+function codeSpan(text) {
+  const ticks = "`".repeat(longestTicks(text) + 1);
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  return `${ticks}${pad}${text.replace(/\n/g, " ")}${pad}${ticks}`;
+}
+
+const target = (href) => `<${href.replace(/[<>\s]/g, encodeURIComponent)}>`;
+
+function inline(runs) {
+  return runs.map((run, i) => {
+    // Markers must touch the words, so outer spaces move outside them.
+    const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(run.text);
+    if (core === "") return i === 0 ? "" : run.text;
+    // Only the first run starts a line, except that a number split across runs ("1" + ". x")
+    // would still read as a list.
+    const startsLine = i === 0;
+    const afterNumber = /^\s*\d+$/.test(plain(runs.slice(0, i)));
+    let out = run.code ? codeSpan(core) : startsLine ? escape(core) : escape(`x${core}`).slice(1);
+    if (afterNumber && before === "" && !run.code) out = out.replace(/^[.)]/, "\\$&");
+    if (run.bold) out = `**${out}**`;
+    if (run.italic) out = `*${out}*`;
+    if (run.strike) out = `~~${out}~~`;
+    if (run.underline) out = `<u>${out}</u>`;
+    if (run.href) out = `[${out}](${target(run.href)})`;
+    // Four spaces at the start of a line would mean code.
+    return (startsLine ? "" : before) + out + after;
+  }).join("");
+}
+
+const lines = (runs) => inline(runs).replace(/\n/g, "\\\n");
+const oneLine = (runs) => inline(runs).replace(/\s*\n\s*/g, " ");
+
+function table(block) {
+  const grid = tableGrid(block.rows).map((row) => row.map((cell) => inline(cell).replace(/\n/g, "<br>").trim()));
+  if (grid.length === 0) return "";
+  const row = (cells) => `| ${cells.join(" | ")} |`;
+  return [row(grid[0]), row(grid[0].map(() => "---")), ...grid.slice(1).map(row)].join("\n");
+}
+
+function marker(block, number) {
+  if (block.type === "numberedListItem") return `${number}. `;
+  if (block.type === "checkListItem") return block.checked ? "- [x] " : "- [ ] ";
+  return "- ";
+}
+
+const indentBy = (text, width) => text.replace(/\n(?=[^\n])/g, `\n${" ".repeat(width)}`);
+
+function body(block) {
+  switch (block.type) {
+    case "heading":
+      return `${"#".repeat(block.level)} ${oneLine(block.runs)}`;
+    case "quote":
+      return `> ${lines(block.runs).replace(/\n/g, "\n> ")}`;
+    case "codeBlock": {
+      const fence = "`".repeat(Math.max(3, longestTicks(block.text) + 1));
+      return `${fence}${block.language.replace(/[^\w+#.-]/g, "")}\n${block.text}\n${fence}`;
+    }
+    case "divider":
+      return "---";
+    case "table":
+      return table(block);
+    case "image":
+    case "video":
+    case "audio":
+    case "file": {
+      const label = escape(mediaLabel(block)).replace(/\s*\n\s*/g, " ");
+      return block.href ? `[${label}](${target(block.href)})` : label;
+    }
+    default:
+      return lines(block.runs);
+  }
+}
+
+function render(blocks) {
+  let out = "";
+  let previous;
+  eachNumbered(blocks, (block, number) => {
+    const isList = LIST.has(block.type);
+    let text;
+    if (isList) {
+      const mark = marker(block, number);
+      const width = block.type === "numberedListItem" ? mark.length : 2;
+      text = mark + indentBy(lines(block.runs), width);
+      if (block.children.length > 0) {
+        const gap = LIST.has(block.children[0].type) ? "\n" : "\n\n";
+        text += indentBy(gap + render(block.children), width);
+      }
+    } else {
+      // Markdown has no nesting outside lists (four spaces would mean code), so children follow.
+      text = [body(block), render(block.children)].filter(Boolean).join("\n\n");
+    }
+    if (previous) out += isList && LIST.has(previous.type) ? "\n" : "\n\n";
+    out += text;
+    previous = block;
+  });
+  return out;
+}
+
+export function writeMarkdown(doc) {
+  const meta = doc.header.map((line) => `*${escape(line)}*`).join("  \n");
+  const title = `# ${escape(plain([{ text: doc.title }])).replace(/\s*\n\s*/g, " ")}`;
+  return `${[title, meta, render(doc.blocks)].filter(Boolean).join("\n\n")}\n`;
+}

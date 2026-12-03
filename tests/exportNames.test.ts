@@ -27,7 +27,8 @@ describe("exportFileName", () => {
     expect(Buffer.byteLength(cjk)).toBeLessThanOrEqual(200);
     expect(cjk.endsWith(".md")).toBe(true);
     expect(exportFileName("😀".repeat(100), "md")).not.toContain("�");
-    expect(exportFileName("😀".repeat(100), "md").isWellFormed()).toBe(true);
+    const emoji = exportFileName("😀".repeat(100), "md");
+    expect(Buffer.from(emoji).toString()).toBe(emoji);
   });
   it("refuses an unknown format", () => {
     // @ts-expect-error the type refuses it too

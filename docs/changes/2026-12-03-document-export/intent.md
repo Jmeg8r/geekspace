@@ -6,10 +6,15 @@ author: james
 accepted_by: claude
 linear: pending
 source: conversation
-build: not-started
+build: in-progress
 risk: medium
 risk_reason: "a bad export could lose content without saying so, overwrite a file, or copy private recordings into a plain file"
 touches:
+  - electron/export/
+  - tests/exportFixture.ts
+  - tests/exportNames.test.ts
+  - tests/exportSafety.test.ts
+  - tests/exportWriters.test.ts
 chatprd_review_status: not-run:draft not offered yet
 ---
 # Intent: share and export documents

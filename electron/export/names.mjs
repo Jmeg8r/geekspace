@@ -1,0 +1,29 @@
+// WHAT: turns a document title into a file name that is legal on macOS and Windows (spec R8).
+export const EXPORT_FORMATS = ["docx", "pdf", "md", "html", "txt"];
+
+const MAX_NAME_CHARS = 120;
+// APFS allows 255 UTF-8 bytes; the rest leaves room for a timestamp and a collision suffix.
+const MAX_NAME_BYTES = 200;
+// eslint-disable-next-line no-control-regex -- control characters are what this removes
+const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
+const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
+
+const trimEnds = (s) => s.replace(/^[.\s]+|[.\s]+$/g, "");
+
+/** "<safe title>.<format>": never empty, reserved, over-long, or a path. */
+export function exportFileName(title, format) {
+  if (!EXPORT_FORMATS.includes(format)) throw new Error(`Unknown export format: ${format}`);
+  const extension = `.${format}`;
+  let base = trimEnds(String(title ?? "").toWellFormed().replace(FORBIDDEN, ""));
+  const dot = base.lastIndexOf(".");
+  if (dot > 0 && EXPORT_FORMATS.includes(base.slice(dot + 1).toLowerCase())) base = trimEnds(base.slice(0, dot));
+  if (RESERVED.test(base)) base = `_${base}`;
+
+  let kept = "";
+  for (const char of base) {
+    const next = kept + char + extension;
+    if (next.length > MAX_NAME_CHARS || Buffer.byteLength(next) > MAX_NAME_BYTES) break;
+    kept += char;
+  }
+  return (trimEnds(kept) || "Untitled") + extension;
+}
