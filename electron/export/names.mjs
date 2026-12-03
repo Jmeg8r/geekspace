@@ -8,7 +8,15 @@ const MAX_NAME_BYTES = 200;
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
 
-const trimEnds = (s) => s.replace(/^[.\s]+|[.\s]+$/g, "");
+// A loop, not a regex: a trailing-space regex rescans every long gap in a title.
+function trimEnds(text) {
+  const drop = (char) => char === "." || char.trim() === "";
+  let start = 0;
+  let end = text.length;
+  while (start < end && drop(text[start])) start += 1;
+  while (end > start && drop(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+}
 
 /** "<safe title>.<format>": never empty, reserved, over-long, or a path. */
 export function exportFileName(title, format) {

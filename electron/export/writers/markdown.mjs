@@ -1,17 +1,17 @@
 // WHAT: writes an export document as Markdown (GitHub style).
 // WHY: text is escaped so that words which look like Markdown or HTML stay words.
 import { tableGrid } from "../model.mjs";
-import { eachNumbered, mediaLabel } from "./common.mjs";
+import { eachNumbered, mediaLabel, onOneLine } from "./common.mjs";
 
 const LIST = new Set(["bulletListItem", "numberedListItem", "checkListItem", "toggleListItem"]);
 
 const escape = (text) =>
   text
-    .replace(/[\\`*_[\]>|~&]/g, "\\$&")
+    .replace(/[\\`*_[\]>|~&!]/g, "\\$&")
     // An entity, not a backslash: a viewer that ignores Markdown escapes must not see a tag.
     .replace(/</g, "&lt;")
-    .replace(/^(\s*)([#+=-])/gm, "$1\\$2")
-    .replace(/^(\s*\d+)([.)])/gm, "$1\\$2");
+    .replace(/^([ \t]*)([#+=-])/gm, "$1\\$2")
+    .replace(/^([ \t]*\d+)([.)])/gm, "$1\\$2");
 
 const longestTicks = (text) => Math.max(0, ...(text.match(/`+/g) ?? []).map((t) => t.length));
 
@@ -32,7 +32,9 @@ function inline(runs, inTable = false) {
     const afterNumber = onlyNumber;
     onlyNumber = i === 0 ? /^\s*\d+$/.test(text) : onlyNumber && /^\d*$/.test(text);
     // Markers must touch the words, so outer spaces move outside them.
-    const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+    const core = text.trim();
+    const before = text.slice(0, text.length - text.trimStart().length);
+    const after = text.slice(text.trimEnd().length);
     if (core === "") return i === 0 ? "" : text;
     // Only the first run starts a line.
     const startsLine = i === 0;
@@ -51,7 +53,7 @@ function inline(runs, inTable = false) {
 }
 
 const lines = (runs) => inline(runs).replace(/\n/g, "\\\n");
-const oneLine = (runs) => inline(runs).replace(/\s*\n\s*/g, " ");
+const oneLine = (runs) => onOneLine(inline(runs));
 
 function table(block) {
   const grid = tableGrid(block.rows).map((row) => row.map((cell) => inline(cell, true).replace(/\n/g, "<br>").trim()));
@@ -86,7 +88,7 @@ function body(block) {
     case "video":
     case "audio":
     case "file": {
-      const label = escape(mediaLabel(block)).replace(/\s*\n\s*/g, " ");
+      const label = onOneLine(escape(mediaLabel(block)));
       return block.href ? `[${label}](${target(block.href)})` : label;
     }
     default:
@@ -121,6 +123,6 @@ function render(blocks) {
 
 export function writeMarkdown(doc) {
   const meta = doc.header.map((line) => `*${escape(line)}*`).join("  \n");
-  const title = `# ${escape(doc.title).replace(/\s*\n\s*/g, " ")}`;
+  const title = `# ${onOneLine(escape(doc.title))}`;
   return `${[title, meta, render(doc.blocks)].filter(Boolean).join("\n\n")}\n`;
 }

@@ -17,4 +17,7 @@ export function eachNumbered(blocks, visit) {
   }
 }
 
+/** Line breaks become single spaces. Linear: a whitespace regex here rescans long gaps. */
+export const onOneLine = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean).join(" ");
+
 export const plain = (runs) => runs.map((run) => run.text).join("");

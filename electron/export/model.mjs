@@ -98,12 +98,8 @@ function createReader() {
         return { runs: runs(inner), colspan: whole(props.colspan, 1, MAX_SPAN), rowspan: whole(props.rowspan, 1, MAX_SPAN) };
       });
     });
-    // Checked before any writer lays the table out: merged cells can make a few cells cover
-    // millions of positions. A row is at most its own cells plus every tall cell above it.
-    const columns = rows.flat().reduce((sum, cell) => sum + cell.colspan, 0);
-    const widest = Math.max(0, ...rows.map((r) => r.reduce((sum, cell) => sum + cell.colspan, 0)));
-    const hasTall = rows.some((r) => r.some((cell) => cell.rowspan > 1));
-    if ((hasTall ? columns : widest) * rows.length > MAX_GRID) throw new Error("A table is too large to export.");
+    // Lays the table out once now, so one that is too large is refused before any writer runs.
+    tableGrid(rows);
     if (!isObject(content)) warnings.add("A table could not be read and was exported empty.");
     const headerRows = Number.isInteger(content?.headerRows) ? content.headerRows : 0;
     return { rows, headerRows };
@@ -195,6 +191,8 @@ export function tableGrid(rows) {
         next[x + dx] = Math.max(next[x + dx] ?? 0, cell.rowspan - 1);
       }
       x += cell.colspan;
+      // Stops while still small: merged cells can make a few cells cover millions of positions.
+      if (x * rows.length > MAX_GRID) throw new Error("A table is too large to export.");
     }
     held.splice(0, held.length, ...next);
     return line;

@@ -1,6 +1,6 @@
 // WHAT: writes an export document as plain text.
 import { tableGrid } from "../model.mjs";
-import { eachNumbered, mediaLabel, plain } from "./common.mjs";
+import { eachNumbered, mediaLabel, onOneLine, plain } from "./common.mjs";
 
 const LIST = new Set(["bulletListItem", "numberedListItem", "checkListItem", "toggleListItem"]);
 
@@ -22,7 +22,7 @@ function body(block, number) {
     case "divider":
       return "----------";
     case "table":
-      return tableGrid(block.rows).map((row) => row.map((cell) => plain(cell).replace(/\s*\n\s*/g, " ")).join("\t")).join("\n");
+      return tableGrid(block.rows).map((row) => row.map((cell) => onOneLine(plain(cell))).join("\t")).join("\n");
     case "image":
     case "video":
     case "audio":
