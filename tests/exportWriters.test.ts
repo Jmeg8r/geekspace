@@ -146,6 +146,11 @@ describe("html colors", () => {
 });
 
 describe("text", () => {
+  it("writes a link's address once, after all of its words", () => {
+    const link = { type: "link", href: "https://example.com/", content: [{ type: "text", text: "Geek", styles: { bold: true } }, { type: "text", text: "space", styles: {} }] };
+    expect(writeText(make([{ type: "paragraph", content: [link] }]))).toBe("My page\n\nGeekspace (https://example.com/)\n");
+  });
+
   it("keeps a link's address inside a table", () => {
     const cell = [{ type: "link", href: "https://example.com/d", content: "Read here" }];
     expect(writeText(make([{ type: "table", content: { type: "tableContent", rows: [{ cells: [cell] }] } }]))).toContain("Read here (https://example.com/d)");

@@ -51,6 +51,10 @@ describe("nothing lost silently", () => {
   it("refuses content it cannot read", () => {
     for (const bad of ["{", "{}", "null"]) expect(() => documentFromBlockNote({ title: "T", content: bad })).toThrow("cannot be read");
   });
+  it("refuses a table it cannot read instead of exporting it empty", () => {
+    for (const content of [undefined, "words", {}, { rows: "words" }, { rows: [{ cells: "words" }] }, { rows: [null] }])
+      expect(() => make([{ type: "table", content }])).toThrow("cannot be read");
+  });
   it("exports an empty page", () => {
     expect(writeMarkdown(documentFromBlockNote({ title: "T", content: undefined }))).toBe("# T\n");
   });
