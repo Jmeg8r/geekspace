@@ -79,4 +79,13 @@ describe.skipIf(process.platform === "win32")("audit-gate CLI", () => {
     expect(args).toContain("--package-lock-only");
     expect(args).toContain("--package-lock=true");
   });
+
+  // From the Codex review of PR 124: offline=true skips the advisory request entirely, and
+  // omit=optional or omit=peer drop packages while the package count still looks complete.
+  it("forces npm online and includes optional and peer dependencies", () => {
+    const p = project({ stdout: JSON.stringify(CLEAN), exitCode: 0 });
+    expect(runGate(p).status).toBe(0);
+    const args = fs.readFileSync(path.join(p.dir, "npm-args.txt"), "utf8").trim().split(" ");
+    expect(args).toEqual(expect.arrayContaining(["--offline=false", "--include=optional", "--include=peer"]));
+  });
 });
