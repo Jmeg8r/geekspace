@@ -1,7 +1,7 @@
 ---
 change: 2026-12-03-document-export
-status: draft
-accepted_by:
+status: accepted
+accepted_by: james
 risk: medium
 note: written with the draft plan on 2026-12-03; rows map to spec.md; red SHAs are recorded in each PR
 ---
