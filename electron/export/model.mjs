@@ -33,6 +33,14 @@ function whole(value, fallback, max) {
   return Number.isInteger(value) && value >= 1 ? Math.min(value, max) : fallback;
 }
 
+/** A color set on a whole block or cell covers its words, unless a word has its own. */
+function tint(runs, props) {
+  const textColor = color(props.textColor);
+  const backgroundColor = color(props.backgroundColor);
+  if (!textColor && !backgroundColor) return runs;
+  return runs.map((run) => ({ ...(textColor && { textColor }), ...(backgroundColor && { backgroundColor }), ...run }));
+}
+
 function isLoopback(url) {
   return URL.canParse(url) && LOOPBACK.has(new URL(url).hostname);
 }
@@ -95,7 +103,7 @@ function createReader() {
         count();
         const props = isObject(cell) && isObject(cell.props) ? cell.props : {};
         const inner = isObject(cell) && cell.type === "tableCell" ? cell.content : cell;
-        return { runs: runs(inner), colspan: whole(props.colspan, 1, MAX_SPAN), rowspan: whole(props.rowspan, 1, MAX_SPAN) };
+        return { runs: tint(runs(inner), props), colspan: whole(props.colspan, 1, MAX_SPAN), rowspan: whole(props.rowspan, 1, MAX_SPAN) };
       });
     });
     // Lays the table out once now, so one that is too large is refused before any writer runs.
@@ -130,19 +138,19 @@ function createReader() {
       case "codeBlock":
         return { type, language: asText(props.language), text: runs(value.content).map((r) => r.text).join(""), children };
       case "heading":
-        return { type, level: whole(props.level, 1, MAX_HEADING_LEVEL), runs: runs(value.content), children };
+        return { type, level: whole(props.level, 1, MAX_HEADING_LEVEL), runs: tint(runs(value.content), props), children };
       case "checkListItem":
-        return { type, checked: props.checked === true, runs: runs(value.content), children };
+        return { type, checked: props.checked === true, runs: tint(runs(value.content), props), children };
       case "numberedListItem":
-        return { type, ...(Number.isInteger(props.start) && { start: props.start }), runs: runs(value.content), children };
+        return { type, ...(Number.isInteger(props.start) && { start: props.start }), runs: tint(runs(value.content), props), children };
       case "paragraph":
       case "bulletListItem":
       case "toggleListItem":
       case "quote":
-        return { type, runs: runs(value.content), children };
+        return { type, runs: tint(runs(value.content), props), children };
       default:
         warnings.add(`A block of an unknown kind (${type || "none"}) was exported as plain text.`);
-        return { type: "paragraph", runs: runs(value.content), children };
+        return { type: "paragraph", runs: tint(runs(value.content), props), children };
     }
   }
 

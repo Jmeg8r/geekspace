@@ -13,7 +13,8 @@ const escape = (text) =>
     .replace(/^([ \t]*)([#+=-])/gm, "$1\\$2")
     .replace(/^([ \t]*\d+)([.)])/gm, "$1\\$2");
 
-const longestTicks = (text) => Math.max(0, ...(text.match(/`+/g) ?? []).map((t) => t.length));
+// A reduce, not Math.max(...): spreading every match overflows the stack on a large code block.
+const longestTicks = (text) => (text.match(/`+/g) ?? []).reduce((most, ticks) => Math.max(most, ticks.length), 0);
 
 function codeSpan(text) {
   const ticks = "`".repeat(longestTicks(text) + 1);
