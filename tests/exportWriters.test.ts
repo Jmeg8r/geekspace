@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultBlockSpecs } from "@blocknote/core";
+import { COLORS_DEFAULT, defaultBlockSpecs } from "@blocknote/core";
 import { MODEL_BLOCK_TYPES, documentFromBlockNote } from "../electron/export/model.mjs";
 import { writeHtml } from "../electron/export/writers/html.mjs";
 import { writeMarkdown } from "../electron/export/writers/markdown.mjs";
@@ -51,6 +51,27 @@ describe("markdown", () => {
     expect(writeMarkdown(make([{ type: "paragraph", content: split }]))).toContain("1\\. not a list");
   });
 
+  it("escapes a pipe in code inside a table, and only there", () => {
+    const code = [{ type: "text", text: "a|b", styles: { code: true } }];
+    expect(writeMarkdown(make([{ type: "table", content: { type: "tableContent", rows: [{ cells: [code, "kept"] }] } }]))).toContain("| `a\\|b` | kept |");
+    expect(writeMarkdown(make([{ type: "paragraph", content: code }]))).toContain("`a|b`");
+  });
+
+  it("joins the text before a run at most once, however many runs there are", () => {
+    const runs = Array.from({ length: 2000 }, (_, i) => ({ type: "text", text: "w", styles: i % 2 ? { bold: true } : {} }));
+    const doc = make([{ type: "paragraph", content: runs }]);
+    const block = doc.blocks[0];
+    if (block.type !== "paragraph") throw new Error("expected a paragraph");
+    let reads = 0;
+    for (const run of block.runs) {
+      const { text } = run;
+      Object.defineProperty(run, "text", { get: () => ((reads += 1), text) });
+    }
+    writeMarkdown(doc);
+    expect(reads).toBeGreaterThanOrEqual(2000);
+    expect(reads).toBeLessThanOrEqual(20000);
+  });
+
   it("puts spaces outside bold markers", () => {
     expect(writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "hi ", styles: { bold: true } }, { type: "text", text: "you", styles: {} }] }]))).toContain("**hi** you");
   });
@@ -70,6 +91,19 @@ describe("html", () => {
       '<ol start="3"><li>Number three</li><li>Number four</li></ol>', "☑ Done item", "☐ Open item", "<blockquote>Quoted</blockquote>",
       "b &lt; 2", "<th>Head A</th>", "<hr>", "Recorded: Dec 3"])
       expect(html).toContain(part);
+  });
+});
+
+describe("html colors", () => {
+  it("uses the editor's own shades, so red on red stays readable", () => {
+    const html = writeHtml(make([{ type: "paragraph", content: [{ type: "text", text: "x", styles: { textColor: "red", backgroundColor: "red" } }] }]));
+    expect(html).toContain('style="color:#e03e3e;background-color:#fbe4e4"');
+  });
+  it("has a shade for every editor color", () => {
+    for (const [name, c] of Object.entries(COLORS_DEFAULT)) {
+      const html = writeHtml(make([{ type: "paragraph", content: [{ type: "text", text: "x", styles: { textColor: name, backgroundColor: name } }] }]));
+      expect(html).toContain(`color:${c.text};background-color:${c.background}`);
+    }
   });
 });
 
