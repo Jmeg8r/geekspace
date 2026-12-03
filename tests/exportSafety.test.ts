@@ -86,6 +86,9 @@ describe("limits", () => {
     const used = process.cpuUsage(started);
     expect(used.user + used.system).toBeLessThan(1_000_000);
   }, 120_000);
+  it("exports a code block with 200000 separate backticks", () => {
+    expect(writeMarkdown(make([{ type: "codeBlock", content: "`x".repeat(200_000) }]))).toContain("```\n`x`x");
+  });
   it("refuses nesting past 100 levels instead of overflowing", () => {
     const levels = 101;
     const nested = '[{"type":"paragraph","children":'.repeat(levels) + "[]" + "}]".repeat(levels);

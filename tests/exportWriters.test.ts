@@ -99,6 +99,14 @@ describe("html colors", () => {
     const html = writeHtml(make([{ type: "paragraph", content: [{ type: "text", text: "x", styles: { textColor: "red", backgroundColor: "red" } }] }]));
     expect(html).toContain('style="color:#e03e3e;background-color:#fbe4e4"');
   });
+  it("keeps a color set on a whole block or cell, unless the words have their own", () => {
+    const words = [{ type: "text", text: "a", styles: {} }, { type: "text", text: "b", styles: { textColor: "blue" } }];
+    const html = writeHtml(make([
+      { type: "paragraph", props: { textColor: "red", backgroundColor: "default" }, content: words },
+      { type: "table", content: { type: "tableContent", rows: [{ cells: [{ type: "tableCell", props: { backgroundColor: "green" }, content: "c" }] }] } },
+    ]));
+    for (const part of ['<span style="color:#e03e3e">a</span>', '<span style="color:#0b6e99">b</span>', '<span style="background-color:#ddedea">c</span>']) expect(html).toContain(part);
+  });
   it("has a shade for every editor color", () => {
     for (const [name, c] of Object.entries(COLORS_DEFAULT)) {
       const html = writeHtml(make([{ type: "paragraph", content: [{ type: "text", text: "x", styles: { textColor: name, backgroundColor: name } }] }]));
@@ -108,6 +116,11 @@ describe("html colors", () => {
 });
 
 describe("text", () => {
+  it("keeps a link's address inside a table", () => {
+    const cell = [{ type: "link", href: "https://example.com/d", content: "Read here" }];
+    expect(writeText(make([{ type: "table", content: { type: "tableContent", rows: [{ cells: [cell] }] } }]))).toContain("Read here (https://example.com/d)");
+  });
+
   it("indents nested items and marks checks", () => {
     const text = writeText(make(ALL_BLOCKS));
     for (const part of ["• Bullet one\n  • Bullet nested", "3. Number three\n4. Number four", "☑ Done item\n☐ Open item"]) expect(text).toContain(part);
