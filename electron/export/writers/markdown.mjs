@@ -22,34 +22,28 @@ function codeSpan(text) {
   return `${ticks}${pad}${text.replace(/\n/g, " ")}${pad}${ticks}`;
 }
 
-const target = (href) => `<${href.replace(/[<>\s]/g, encodeURIComponent)}>`;
+const target = (href) => `<${href.replace(/[<>|\s]/g, encodeURIComponent)}>`;
 
 function inline(runs, inTable = false) {
-  // True while everything so far is a bare number ("1"), which a "." in the next run would
-  // turn into a list. Carried along, so a long paragraph is read once, not once per run.
-  let onlyNumber = false;
   return runs.map((run, i) => {
     const { text } = run;
-    const afterNumber = onlyNumber;
-    onlyNumber = i === 0 ? /^\s*\d+$/.test(text) : onlyNumber && /^\d*$/.test(text);
     // Markers must touch the words, so outer spaces move outside them.
     const core = text.trim();
     const before = text.slice(0, text.length - text.trimStart().length);
     const after = text.slice(text.trimEnd().length);
     if (core === "") return i === 0 ? "" : text;
-    // Only the first run starts a line.
-    const startsLine = i === 0;
     // Tables split on a pipe even inside code.
     const code = () => (inTable ? codeSpan(core).replace(/\|/g, "\\|") : codeSpan(core));
-    let out = run.code ? code() : startsLine ? escape(core) : escape(`x${core}`).slice(1);
-    if (afterNumber && before === "" && !run.code) out = out.replace(/^[.)]/, "\\$&");
+    // Every run is escaped as if it began a line: an earlier run may end in a line break, or in
+    // a number that a leading "." would turn into a list. A spare backslash does not show.
+    let out = run.code ? code() : escape(core).replace(/^[.)]/, "\\$&");
     if (run.bold) out = `**${out}**`;
     if (run.italic) out = `*${out}*`;
     if (run.strike) out = `~~${out}~~`;
     if (run.underline) out = `<u>${out}</u>`;
     if (run.href) out = `[${out}](${target(run.href)})`;
     // Four spaces at the start of a line would mean code.
-    return (startsLine ? "" : before) + out + after;
+    return (i === 0 ? "" : before) + out + after;
   }).join("");
 }
 
