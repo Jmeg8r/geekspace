@@ -97,6 +97,26 @@ describe("markdown", () => {
     expect(md).toContain("<strong>a</strong><em>b</em><s>c</s>d");
   });
 
+  it("starts a new list where a number restarts", () => {
+    const items = [{ type: "numberedListItem", content: "one" }, { type: "numberedListItem", props: { start: 5 }, content: "five" }];
+    expect(writeMarkdown(make(items))).toContain("1. one\n\n<!-- -->\n\n5. five");
+  });
+
+  it("keeps spaces inside code", () => {
+    const code = (text: string) => writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text, styles: { code: true } }] }]));
+    // A reader strips one space from each end when both ends have one, so one is added.
+    expect(code("  x  ")).toBe("# My page\n\n`   x   `\n");
+    expect(code(" x")).toBe("# My page\n\n` x`\n");
+  });
+
+  it("keeps a cell that spans 101 rows", () => {
+    const rows = Array.from({ length: 101 }, (_, y) => ({ cells: y === 0 ? [{ type: "tableCell", props: { rowspan: 101 }, content: "tall" }, "r0"] : [`r${y}`] }));
+    const doc = make([{ type: "table", content: { type: "tableContent", rows } }]);
+    expect(writeMarkdown(doc)).toContain("|  | r100 |");
+    expect(writeText(doc)).toContain("\tr100");
+    expect(writeHtml(doc)).toContain('rowspan="101"');
+  });
+
   it("puts spaces outside bold markers", () => {
     expect(writeMarkdown(make([{ type: "paragraph", content: [{ type: "text", text: "hi ", styles: { bold: true } }, { type: "text", text: "you", styles: {} }] }]))).toContain("**hi** you");
   });

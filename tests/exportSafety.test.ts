@@ -93,6 +93,12 @@ describe("limits", () => {
   it("exports a code block with 200000 separate backticks", () => {
     expect(writeMarkdown(make([{ type: "codeBlock", content: "`x".repeat(200_000) }]))).toContain("```\n`x`x");
   });
+  it("refuses one cell that spans 100001 columns, without laying it out", () => {
+    const wide = (colspan: number) => [{ type: "table", content: { type: "tableContent", rows: [{ cells: [{ type: "tableCell", props: { colspan }, content: "x" }] }] } }];
+    expect(make(wide(100_000)).blocks).toHaveLength(1);
+    expect(() => make(wide(100_001))).toThrow("table is too large");
+    expect(() => make(wide(Number.MAX_SAFE_INTEGER))).toThrow("table is too large");
+  });
   it("refuses nesting past 100 levels instead of overflowing", () => {
     const levels = 101;
     const nested = '[{"type":"paragraph","children":'.repeat(levels) + "[]" + "}]".repeat(levels);
