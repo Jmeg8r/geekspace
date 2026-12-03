@@ -14,7 +14,7 @@ note: written with the draft plan on 2026-12-03; rows map to spec.md; red SHAs a
 | E3 | R8 (A6) | File names | command | npx vitest run tests/exportNames.test.ts | 0 |
 | E4 | R5 (A3) | Latest edit, failed save, conflict | command | npx vitest run tests/exportFlush.test.ts | 0 |
 | E5 | R1, R2 (A1) | Surfaces and formats | command | npx vitest run tests/exportSurfaces.test.ts | 0 |
-| E6 | R7 (A5) | Agent tool in both lanes; stays in its folder; no overwrite | command | npx vitest run tests/exportAgent.test.ts | 0 |
+| E6 | R7 (A5) | Agent tool in both lanes; refuses Day records; stays in its folder; no overwrite | command | npx vitest run tests/exportAgent.test.ts | 0 |
 | E7 | R9 (A7) | 501 transcripts; screenshot text off by default | command | npx vitest run tests/exportDayRecord.test.ts | 0 |
 | E8 | R10 (A8) | Limits, remote images, scripts, links | command | npx vitest run tests/exportSafety.test.ts | 0 |
 | E9 | all | Full suite | command | npm run verify | 0 |

@@ -46,7 +46,7 @@ chatprd_review_status: not-run:draft not offered yet
 - **R7 Agent.** `export_document({kind, id, format, fileName?})`, kind = page | row | meeting | doc.
   It returns `{filePath, format, warnings}` and never the content. It writes only in
   `<userData>/exports/`, never overwrites, and does not follow a path in `fileName`.
-  ARCHITECT's panel shows a "Show in folder" button.
+  It refuses Day records and says to use Share. ARCHITECT's panel shows a "Show in folder" button.
 - **R8 Names.** Remove `<>:"/\|?*` and control characters; trim dots and spaces; avoid Windows
   reserved names (CON, NUL…); 120 characters at most; the extension always matches the format.
 - **R9 Day record.** Exports the summary and all transcripts, past the screen's 500-row limit.
@@ -88,10 +88,10 @@ ARCHITECT    -> export_document   -> main: load source -> ExportDoc -> writer ->
 - A2 (R3, R4): one fixture holding all 14 blocks round-trips text and structure in each format.
 - A3 (R5): typing then exporting within 600 ms includes the typing; a failed save stops it.
 - A4 (R6): Cancel writes nothing; Word and PDF open on Mac and Windows.
-- A5 (R7): both lanes export; traversal names stay inside; two exports make two files.
+- A5 (R7): both lanes export; a Day record request is refused; traversal names stay inside; two exports make two files.
 - A6 (R8): bad characters, reserved names and 121 characters are handled.
 - A7 (R9): 501 transcripts all appear; screenshot text only when ticked.
 - A8 (R10, security): over-limit, remote-image, script and bad-link fixtures behave as stated.
 
 ## Open questions
-- May ARCHITECT export Day records? (James) Draft: no.
+None. Resolved by James, 2026-12-03: ARCHITECT may not export Day records; Share button only.

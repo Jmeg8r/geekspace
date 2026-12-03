@@ -11,7 +11,7 @@ Checked against origin/main at 1ce2d1a.
 
 ## Decisions most likely to change
 1. Agent export lives in Electron, not the MCP server. Cost: Claude Code and ChatPRD cannot use it.
-2. Day record is button-only. Cost: ARCHITECT must tell you to press Share.
+2. Day record is button-only (decided by James, 2026-12-03). Cost: ARCHITECT must tell you to press Share.
 3. Agent files go in the app's data folder, which avoids a macOS Downloads/Documents permission
    prompt and iCloud copies. Cost: harder to find, hence "Show in folder".
 4. One `export_document` tool replaces `export_to_docx`. Cost: differs from ARCHITECT's draft.

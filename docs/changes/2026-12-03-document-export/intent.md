@@ -42,4 +42,4 @@ separate aib-reader program), and uploaded PDF/Office/image conversion (original
 The acceptance checks in spec.md pass on Mac and Windows.
 
 ## Open questions
-- May ARCHITECT export Day records? Draft answer: no; the Share button only.
+None. Resolved by James, 2026-12-03: ARCHITECT may not export Day records; Share button only.
