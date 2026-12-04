@@ -66,15 +66,14 @@ export function createImageLoader({ port, fetch }) {
 
   return async function addImages(doc) {
     const stored = everyBlock(doc.blocks).filter((b) => b.type === "image" && isLocalStorageUrl(b.source, port()));
-    const urls = new Set(stored.map((b) => b.source));
-    if (urls.size > MAX_IMAGES) throw new LimitError(`This document has more than ${MAX_IMAGES} pictures, so it was not exported.`);
+    if (stored.length > MAX_IMAGES) throw new LimitError(`This document has more than ${MAX_IMAGES} pictures, so it was not exported.`);
     const pictures = new Map();
     let total = 0;
-    for (const url of urls) {
-      const picture = await load(url);
-      total += picture?.data.length ?? 0;
+    // Each picture is fetched once, but every copy counts: the file holds each one separately.
+    for (const { source } of stored) {
+      if (!pictures.has(source)) pictures.set(source, await load(source));
+      total += pictures.get(source)?.data.length ?? 0;
       if (total > MAX_TOTAL_MB * MB) throw new LimitError(`The pictures are over ${MAX_TOTAL_MB} MB in all, so the document was not exported.`);
-      if (picture) pictures.set(url, picture);
     }
     const place = (blocks) => blocks.map((block) => {
       const picture = block.type === "image" ? pictures.get(block.source) : undefined;
