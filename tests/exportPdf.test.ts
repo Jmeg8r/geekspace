@@ -21,13 +21,14 @@ type Listener = () => void;
 type RequestRule = (details: { url: string }, answer: (a: { cancel: boolean }) => void) => void;
 type PermissionRule = (contents: null, permission: string, answer: (ok: boolean) => void) => void;
 interface WindowOptions { show: boolean; webPreferences: { javascript: boolean; sandbox: boolean; contextIsolation: boolean; nodeIntegration: boolean; session: object } }
+type PageHandler = () => Response;
 interface PrintOptions { pageSize: string; printBackground: boolean }
-interface Seen { options?: WindowOptions; partitions: string[]; destroyed: number; allow?: PermissionRule; request?: RequestRule; print?: PrintOptions }
+interface Seen { options?: WindowOptions; partitions: string[]; destroyed: number; handlers: number; page?: PageHandler; allow?: PermissionRule; request?: RequestRule; print?: PrintOptions }
 function standIn(behavior: { print?: () => Promise<Buffer>; load?: () => Promise<void> } = {}) {
-  const seen: Seen = { partitions: [], destroyed: 0 };
+  const seen: Seen = { partitions: [], destroyed: 0, handlers: 0 };
   const listeners = new Map<string, Listener>();
   const ses = {
-    protocol: { handle: () => {}, unhandle: () => {} },
+    protocol: { handle: (_scheme: string, fn: PageHandler) => { seen.handlers += 1; seen.page = fn; } },
     webRequest: { onBeforeRequest: (fn: RequestRule) => { seen.request = fn; } },
     setPermissionRequestHandler: (fn: PermissionRule) => { seen.allow = fn; },
     setPermissionCheckHandler: () => {},
@@ -55,9 +56,8 @@ describe("the hidden window", () => {
     await writer.writePdf(make([]));
     await writer.writePdf(make([]));
     expect(s.seen.options).toMatchObject({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false, session: s.ses } });
-    expect(s.seen.partitions).toHaveLength(2);
-    expect(new Set(s.seen.partitions).size).toBe(2);
-    for (const name of s.seen.partitions) expect(name.startsWith("persist:")).toBe(false);
+    expect(s.seen.partitions).toHaveLength(1);
+    expect(s.seen.partitions[0].startsWith("persist:")).toBe(false);
     expect(s.seen.destroyed).toBe(2);
     expect(s.seen.print).toMatchObject({ pageSize: "Letter", printBackground: true });
   });
@@ -75,6 +75,41 @@ describe("the hidden window", () => {
     let granted: boolean | undefined;
     s.seen.allow?.(null, "media", (ok) => { granted = ok; });
     expect(granted).toBe(false);
+  });
+
+  it("keeps one session and no text after any number of PDFs, even failed ones", async () => {
+    let fail = false;
+    const during: string[] = [];
+    const s = standIn({ print: async () => {
+      during.push(await (s.seen.page?.() ?? new Response("")).text());
+      if (fail) throw new Error("no print");
+      return Buffer.from("%PDF");
+    } });
+    const writer = createPdfWriter(s.deps);
+    for (let i = 0; i < 5; i++) await writer.printHtml(`secret ${i}`);
+    fail = true;
+    await expect(writer.printHtml("secret 5")).rejects.toThrow("no print");
+    expect(during).toEqual(Array.from({ length: 6 }, (_, i) => `secret ${i}`));
+    expect([s.seen.partitions.length, s.seen.handlers]).toEqual([1, 1]);
+    expect(await (s.seen.page?.() ?? new Response("missing")).text()).toBe("");
+  });
+
+  it("makes one PDF at a time, each with its own text, and carries on after a failure", async () => {
+    let open = 0;
+    let most = 0;
+    const s = standIn({ print: async () => {
+      open += 1;
+      most = Math.max(most, open);
+      const html = await (s.seen.page?.() ?? new Response("")).text();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open -= 1;
+      if (html === "bad") throw new Error("no print");
+      return Buffer.from(html);
+    } });
+    const writer = createPdfWriter(s.deps);
+    const results = await Promise.allSettled(["a", "bad", "c"].map((html) => writer.printHtml(html)));
+    expect(results.map((r) => (r.status === "fulfilled" ? r.value.toString() : "failed"))).toEqual(["a", "failed", "c"]);
+    expect(most).toBe(1);
   });
 
   it("closes the window when loading or printing fails, and passes the reason on", async () => {
