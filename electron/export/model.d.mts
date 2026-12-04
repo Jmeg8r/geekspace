@@ -36,3 +36,9 @@ export interface ExportDoc {
 export const MODEL_BLOCK_TYPES: string[];
 export function documentFromBlockNote(input: { title: string; content: string | undefined; header?: string[] }): ExportDoc;
 export function tableGrid(rows: ExportCell[][]): ExportRun[][][];
+export interface ExportMergedCell {
+  runs: ExportRun[];
+  colspan: number;
+  merge?: "start" | "continue";
+}
+export function tableCells(rows: ExportCell[][]): ExportMergedCell[][];

@@ -11,6 +11,9 @@ risk: medium
 risk_reason: "a bad export could lose content without saying so, overwrite a file, or copy private recordings into a plain file"
 touches:
   - electron/export/
+  - package.json
+  - package-lock.json
+  - tests/exportDocx.test.ts
   - tests/exportFixture.ts
   - tests/exportNames.test.ts
   - tests/exportSafety.test.ts

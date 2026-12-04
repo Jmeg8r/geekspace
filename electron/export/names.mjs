@@ -5,7 +5,7 @@ const MAX_NAME_CHARS = 120;
 // APFS allows 255 UTF-8 bytes; the rest leaves room for a timestamp and a collision suffix.
 const MAX_NAME_BYTES = 200;
 // eslint-disable-next-line no-control-regex -- control characters are what this removes
-const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
+const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
 
 // A loop, not a regex: a trailing-space regex rescans every long gap in a title.

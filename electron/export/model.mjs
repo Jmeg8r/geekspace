@@ -107,7 +107,7 @@ function createReader() {
       });
     });
     // Lays the table out once now, so one that is too large is refused before any writer runs.
-    tableGrid(rows);
+    tableCells(rows);
     const headerRows = Number.isInteger(content.headerRows) ? content.headerRows : 0;
     return { rows, headerRows };
   }
@@ -182,28 +182,49 @@ export function documentFromBlockNote({ title, content, header = [] }) {
   return { title: asText(title).trim() || "Untitled", header, blocks, warnings: [...reader.warnings] };
 }
 
-/** A table as equal-length rows: spanned positions become empty cells, for formats without spans. */
-export function tableGrid(rows) {
-  // held[x]: how many more rows a tall cell above still covers column x.
-  const held = [];
-  const grid = rows.map((cells) => {
+const blankCell = () => ({ runs: [], colspan: 1 });
+
+/** A table as rows of cells that line up, for every writer that cannot merge cells by itself.
+ * `merge` is "start" on a tall cell and "continue" on the cells under it; gaps become empty cells.
+ * Every source cell is placed: one that would run into a tall cell is made narrower. */
+export function tableCells(rows) {
+  // above[x]: the tall cell that starts at column x and still covers rows below.
+  let above = [];
+  const widths = [];
+  const lines = rows.map((cells) => {
     const line = [];
-    const isHeld = (x) => (held[x] ?? 0) > 0;
-    const next = held.map((n) => Math.max(0, (n ?? 0) - 1));
+    const below = [];
     let x = 0;
-    for (const cell of cells) {
-      while (isHeld(x)) line[x++] = [];
+    let used = 0;
+    while (used < cells.length || x < above.length) {
+      const tall = above[x];
+      if (tall) {
+        line.push({ runs: [], colspan: tall.colspan, merge: "continue" });
+        if (tall.left > 1) below[x] = { ...tall, left: tall.left - 1 };
+        x += tall.colspan;
+        continue;
+      }
+      const cell = used < cells.length ? cells[used] : { runs: [], colspan: 1, rowspan: 1 };
+      used += 1;
       // Checked before the cell is laid out: a few merged cells can cover millions of positions.
       if ((x + cell.colspan) * rows.length > MAX_GRID) throw new Error("A table is too large to export.");
-      for (let dx = 0; dx < cell.colspan; dx++) {
-        line[x + dx] = dx === 0 ? cell.runs : [];
-        next[x + dx] = Math.max(next[x + dx] ?? 0, cell.rowspan - 1);
-      }
-      x += cell.colspan;
+      let colspan = 1;
+      while (colspan < cell.colspan && !above[x + colspan]) colspan += 1;
+      line.push({ runs: cell.runs, colspan, ...(cell.rowspan > 1 && { merge: "start" }) });
+      if (cell.rowspan > 1) below[x] = { colspan, left: cell.rowspan - 1 };
+      x += colspan;
     }
-    held.splice(0, held.length, ...next);
+    above = below;
+    widths.push(x);
     return line;
   });
-  const width = Math.max(0, ...grid.map((line) => line.length));
-  return grid.map((line) => Array.from({ length: width }, (_, x) => line[x] ?? []));
+  const width = widths.reduce((most, n) => Math.max(most, n), 0);
+  return lines.map((line, y) => [...line, ...Array.from({ length: width - widths[y] }, blankCell)]);
+}
+
+/** The same table with merged positions as empty cells, for formats without merged cells. */
+export function tableGrid(rows) {
+  return tableCells(rows).map((line) =>
+    line.flatMap((cell) => Array.from({ length: cell.colspan }, (_, x) => (x === 0 ? cell.runs : [])))
+  );
 }
