@@ -110,3 +110,19 @@ Round 1 at ec53e53: CLEAN. No findings.
 | 10 | da88b1d | P2 | Moved titles can go ahead of a save on its way, so one is dropped and one sent twice | James chose one title queue for the window; fixed in the next commit |
 | 11 | 4cecaef | P2 | Share on a meeting checked only its notes page, not a failed meeting rename | Fixed 114b720: Share saves the meeting and its notes page together, from either page |
 | 12 | 114b720 | - | CLEAN | Merged |
+
+## Step 8: packaged Mac app (2026-12-04)
+
+Built with `npm run package`, installed to /Applications with `ditto`, and exported the User Guide page from
+the Share button through the real Save dialog.
+
+| Check | Commit | Result |
+|---|---|---|
+| Word export opens in Microsoft Word | 5b5444a | Pass: 1 page, text and headings intact |
+| PDF export opens in Preview | 5b5444a | Found a bug: the midline ellipsis showed as a blank gap |
+| Second PDF in the same app run | 5b5444a | Pass |
+| Chinese, Japanese and symbols in a PDF (scratch run, three window setups) | 5b5444a | Same bug in every setup: macOS's fallback font prints as blank space; Korean, Arabic and emoji print |
+| The same PDF after the fix, packaged app | 25b7d9b | Pass: the ellipsis shows and copies out |
+
+Fix: red test fb87b5f, fix 25b7d9b. The print style lists Arial Unicode MS, which ships with macOS, after the
+system font. Not checked: Windows fonts (E11 on the Alienware should export a page with Chinese text).

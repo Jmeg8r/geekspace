@@ -172,6 +172,7 @@ describe("fitting the page", () => {
 // CI sets this and has no Electron. Anywhere else a missing Electron is a failure, not a skip.
 const noElectron = process.env.ELECTRON_SKIP_BINARY_DOWNLOAD === "1";
 const RUN_MS = 90_000;
+const WORLD = "中文 简体 繁體 日本語 한국어 ⋯";
 
 describe.skipIf(noElectron)("real PDFs", () => {
   let dir: string;
@@ -205,6 +206,7 @@ describe.skipIf(noElectron)("real PDFs", () => {
       { kind: "doc", doc: make(long) },
       { kind: "doc", doc: make(wideWord) },
       { kind: "html", html: hostile() },
+      { kind: "doc", doc: make([{ type: "paragraph", content: WORLD }]) },
     ];
     const run = (list: object[]) => {
       fs.writeFileSync(path.join(dir, "jobs.json"), JSON.stringify(list));
@@ -223,8 +225,14 @@ describe.skipIf(noElectron)("real PDFs", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it("made all four, and left no window open", () => {
-    expect(results.map((r) => [r.error, r.windowsLeft])).toEqual([[undefined, 0], [undefined, 0], [undefined, 0], [undefined, 0]]);
+  it("made all five, and left no window open", () => {
+    expect(results.map((r) => [r.error, r.windowsLeft])).toEqual([[undefined, 0], [undefined, 0], [undefined, 0], [undefined, 0], [undefined, 0]]);
+  });
+
+  // The system's own fallback font for these prints as blank space, and copies out as nothing.
+  it("prints Chinese, Japanese and the midline ellipsis as the same characters", async () => {
+    const { out } = await pages(4);
+    expect(out.map((p) => p.text).join("")).toContain(WORLD);
   });
 
   it("holds every visible word, the emoji, the title and the links", async () => {

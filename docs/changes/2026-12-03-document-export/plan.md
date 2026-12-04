@@ -137,3 +137,6 @@ Share surfaces; opened Word and PDF files on both systems.
 - Codex round 10 on step 7, design change (James chose it): one title queue for the whole window. Titles save in the
   order typed across every document, nothing moves between queues, and a failure is recorded for its document and
   never resent. A stuck title save holds the rest; the 10-second settle limit then says the backend has not answered.
+- Step 8, found installing the packaged app: PDFs printed Chinese, Japanese and some symbols (the midline
+  ellipsis) as blank space, because macOS's fallback font for them does not survive Electron's PDF printer.
+  The print style now names Arial Unicode MS after the system font; the HTML export is unchanged on screen.

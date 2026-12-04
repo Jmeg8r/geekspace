@@ -143,7 +143,7 @@ Quota: 50 queries/day anonymous; set `ASTGL_API_KEY=<key>` in `.env.local` for 5
 
 ## 9. The ARCHITECT agent
 
-**Agent** in the sidebar opens a chat with ARCHITECT — Geekspace's embedded workspace expert. It designs, creates, and configures your workspace on request ("set up a database for tracking podcast guests", "create a project for next week's article with a dependency chain") through the `geekspace-mcp` server. Its changes appear live, it can read your schedule and warnings, and it **cannot delete anything** by design.
+**Agent** in the sidebar opens a chat with ARCHITECT — Geekspace's embedded workspace expert. It designs, creates, and configures your workspace on request ("set up a database for tracking podcast guests", "create a project for next week's article with a dependency chain") through the `geekspace-mcp` server. Its changes appear live, it can read your schedule and warnings, and it **cannot delete anything** by design. It can also export a document to a file (see section 11).
 
 It runs in the app's main process and has two lanes sharing the same workspace tools, picked with the **Local / Claude** toggle in the panel header. **Local** (the default) runs free on your own Ollama: it needs `ollama serve` running (at `OLLAMA_URL`, default `http://127.0.0.1:11434`) with at least one usable chat model pulled. It prefers `qwen3-coder`, then `gpt-oss`, `qwen3`, `llama3.3`, `mistral`; set `GEEKSPACE_LOCAL_MODEL` in `.env.local` to pin one. **Claude** uses the Claude Agent SDK, authenticated by your existing Claude Code sign-in (no API key), but it bills the Agent SDK credit pool, so save it for complex design work; run `claude` once in a terminal if the panel says "Claude sign-in needed". If Ollama is unreachable the panel switches to the Claude lane when that is available. The agent needs the local Convex backend, which the app starts automatically (or `npm run dev` when developing from source).
 
@@ -153,13 +153,42 @@ Because the workspace is exposed as a standard MCP server, you can also point Cl
 
 **Docs** in the sidebar is the file library: drag files anywhere on the page (or hit Upload). PDFs render natively, images/video/audio play in-app, markdown and code get formatted previews — anything else opens via the **Open** button in its default macOS app. Files can be linked to a project (uploads inherit the active project filter) and `⌘K` finds them by name. Deleting a doc removes the file from storage.
 
-## 11. Settings
+## 11. Sharing and exporting
+
+Every document screen has a **Share** button (the share icon at the top right): pages, database rows
+(full page and peek), meetings, Docs uploads, Knowledge results and Day records. Pick a format:
+
+- **Word** (.docx), **PDF**, **Markdown**, **Web page (HTML)** or **Plain text**.
+- Markdown, text and code uploads in **Docs** also offer **Original file**, an exact copy. Other uploads
+  (PDFs, images, Word files) show only Original file.
+
+Geekspace saves your latest typing first, titles included, then asks where to put the file. When it
+is done the menu shows the file name, any notes about content that changed on the way (an image
+from the web becomes a link, say), **Show in folder** and, on the Mac, **Share…** for Mail, AirDrop and the rest.
+
+**What goes in the file:**
+- **Pages and rows:** the title, then the content.
+- **Meetings:** when it was recorded, how long it ran and which model wrote the summary, then the
+  notes page.
+- **Knowledge:** your question with the answer, and the search results with their links.
+- **Day records:** the day's summary and transcripts. Text read from screenshots is left out unless
+  you tick **Include text read from screenshots**; the tick clears each time the menu closes.
+  Geekspace deletes recordings and screenshots after 30 days, but never the copy you export.
+
+**Asking ARCHITECT:** "export my Launch plan page as Word" works too. ARCHITECT saves to
+Geekspace's exports folder (on the Mac, `~/Library/Application Support/Geekspace/exports`; on
+Windows, `%APPDATA%\Geekspace\exports`) and never replaces a file: a second export in the same minute
+gets `-2`, `-3` and so on. The chat shows a **Show in folder** button. The Local lane can export
+pages, rows, meetings and uploads; the Claude lane exports pages and rows only. Neither exports Day
+records: use the Share button on the Day record page.
+
+## 12. Settings
 
 - **Appearance:** Light / Dark / System (ASTGL light = warm gray + burnt orange; dark = deep navy + vivid orange).
 - **Working hours:** which days and what window the scheduler may use.
 - **Auto-scheduling:** smallest/largest block size, buffer between items, planning horizon.
 
-## 12. Keyboard shortcuts
+## 13. Keyboard shortcuts
 
 On Windows, `Ctrl` takes the place of `⌘` for every shortcut below — the app shows the
 right glyph for your platform.
@@ -173,7 +202,7 @@ right glyph for your platform.
 | `/` | Block menu in any page |
 | `Esc` | Close any modal |
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
