@@ -9,9 +9,10 @@ import { createImageDecoder } from "../electron/export/imageDecoder.mjs";
 // WHAT: every picture is test-drawn in a locked hidden window before it counts as a picture.
 interface WindowOptions { show: boolean; webPreferences: { session: object; sandbox: boolean; contextIsolation: boolean; nodeIntegration: boolean } }
 type RequestRule = (details: { url: string }, answer: (a: { cancel: boolean }) => void) => void;
+interface Seen { options?: WindowOptions; request?: RequestRule; made: object[]; destroyed: number; scripts: string[]; partitions: string[] }
 
 function standIn(run: () => Promise<boolean>) {
-  const seen: { options?: WindowOptions; request?: RequestRule; made: object[]; destroyed: number; scripts: string[]; partitions: string[] } = { made: [], destroyed: 0, scripts: [], partitions: [] };
+  const seen: Seen = { made: [], destroyed: 0, scripts: [], partitions: [] };
   const ses = { webRequest: { onBeforeRequest: (fn: RequestRule) => { seen.request = fn; } }, setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {} };
   class BrowserWindow {
     webContents = { on: () => {}, setWindowOpenHandler: () => {}, executeJavaScript: (code: string) => { seen.scripts.push(code); return run(); } };

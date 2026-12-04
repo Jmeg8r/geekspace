@@ -88,7 +88,7 @@ export function createImageLoader({ port, fetch, canDecode }) {
       const pixels = kind ? kind.width * kind.height : 0;
       if (pixels === 0 || !isWhole(kind.type, data)) return undefined;
       if (pixels > MAX_IMAGE_MEGAPIXELS * MEGAPIXEL) throw new LimitError(`A picture is over ${MAX_IMAGE_MEGAPIXELS} megapixels, so the document was not exported.`);
-      return canDecode(kind.type, data) ? { ...kind, data, pixels } : undefined;
+      return (await canDecode(kind.type, data)) ? { ...kind, data, pixels } : undefined;
     } catch (err) {
       if (err instanceof LimitError) throw err;
       // The picture stays in the document by name, and the caller warns about it.

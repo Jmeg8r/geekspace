@@ -552,11 +552,11 @@ let dayRecorder = null;
 let holdQuitForDayRecorder = null;
 
 /**
- * The app's own windows, without the Day Recorder's hidden mic window or the hidden window that
- * makes a PDF. WHY: several lookups here take "the first window" as the app window.
+ * The app's own windows, without the Day Recorder's hidden mic window or the hidden windows
+ * that make exports. WHY: several lookups here take "the first window" as the app window.
  */
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((w) => !dayRecorder?.isCaptureWindow(w) && !exports.isPdfWindow(w));
+  return BrowserWindow.getAllWindows().filter((w) => !dayRecorder?.isCaptureWindow(w) && !exports.isExportWindow(w));
 }
 // Share (docs/changes/2026-12-03-document-export/).
 const exports = registerExportIpc({ handle, convexUrl, appWindow: () => appWindows()[0] });

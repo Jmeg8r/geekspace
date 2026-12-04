@@ -13,6 +13,7 @@ touches:
   - electron/export/
   - package.json
   - package-lock.json
+  - tests/exportDecode.test.ts
   - tests/exportDocx.test.ts
   - electron/main.mjs
   - electron/preload.cjs
