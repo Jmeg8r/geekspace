@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
-import { FORMATS } from "../src/lib/exportBridge";
+import { FORMATS, uploadFormats } from "../src/lib/exportBridge";
 
 // WHAT: which screens have Share, what it offers, and how little the page is given (spec R1, R2).
 const read = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
@@ -14,6 +14,24 @@ describe("Share", () => {
   it("is on doc pages and database rows, with the right source", () => {
     expect(read("src/components/page/PageView.tsx")).toMatch(/page\.kind === "doc" && \(\s*<ShareMenu source=\{\{ kind: "page", id: page\._id \}\}/);
     expect(read("src/components/database/RowPeek.tsx")).toContain('<ShareMenu source={{ kind: "row", id: row._id }}');
+  });
+});
+
+describe("Share on the other screens", () => {
+  it("is on meetings, and settles the notes page being edited", () => {
+    expect(read("src/components/meetings/MeetingsView.tsx")).toMatch(/<ShareMenu\s+source=\{\{ kind: "meeting", id: meetingId \}\}\s+settle=\{meeting\.pageId\}/);
+  });
+  it("is on uploads, with the formats that fit the file", () => {
+    expect(read("src/components/docs/DocViewer.tsx")).toContain('<ShareMenu source={{ kind: "doc", id: doc._id }} formats={uploadFormats(doc.name, doc.mime)}');
+    const five = ["docx", "pdf", "md", "html", "txt"];
+    const offered = (name: string, mime: string) => uploadFormats(name, mime).map((f) => f.format);
+    for (const [name, mime] of [["a.md", "text/markdown"], ["a.txt", "text/plain"], ["a.csv", "text/csv"], ["a.json", "application/json"], ["a.sh", "application/x-sh"]])
+      expect(offered(name, mime)).toEqual([...five, "original"]);
+    for (const mime of ["application/pdf", "image/png", "image/svg+xml", "application/octet-stream", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"])
+      expect(offered("a", mime)).toEqual(["original"]);
+  });
+  it("is on Knowledge", () => {
+    expect(read("src/components/search/KnowledgePage.tsx")).toContain('source={{ kind: "knowledge", knowledge: { answer, found } }}');
   });
 });
 
@@ -30,6 +48,9 @@ describe("the page's export API", () => {
     expect(Object.keys(api).sort()).toEqual(["reveal", "save", "share"]);
     await api.save({ kind: "page", id: "p", format: "md", title: "T", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "page", id: "p", format: "md", title: "T" });
+    const knowledge = { answer: null, found: null };
+    await api.save({ kind: "knowledge", format: "md", knowledge });
+    expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "knowledge", format: "md", knowledge });
     await api.reveal({ exportId: "e", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:reveal", { exportId: "e" });
     await api.share({ exportId: "e" });

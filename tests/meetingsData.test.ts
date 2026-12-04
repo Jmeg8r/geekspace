@@ -104,3 +104,22 @@ describe("meetings.finishSummary", () => {
     expect((await t.run((ctx) => ctx.db.get(after!.pageId!)))?.content).toContain("Second pass.");
   });
 });
+
+// For export (docs/changes/2026-12-03-document-export): the header facts, and the exact generated line.
+describe("meetings.getByPage", () => {
+  it("finds the meeting a notes page belongs to, with the line that page begins with", async () => {
+    const t = convexTest(schema, modules);
+    const id = await meeting(t, { status: "summarizing", durationSec: 3167 });
+    await t.mutation(api.meetings.finishSummary, { meetingId: id, ...SUMMARY });
+    const pageId = (await t.run((ctx) => ctx.db.get(id)))!.pageId!;
+    const found = await t.query(api.meetings.getByPage, { pageId });
+    const first = JSON.parse((await t.run((ctx) => ctx.db.get(pageId)))!.content!)[0];
+    expect(found).toEqual({ startedAt: 1_000, durationSec: 3167, modelUsed: "gemma3:12b", recordedLine: first.content });
+  });
+  it("is null for any other page", async () => {
+    const t = convexTest(schema, modules);
+    await meeting(t);
+    const pageId = await t.run((ctx) => ctx.db.insert("pages", { title: "x", kind: "doc", favorite: false, trashed: false, order: 1, updatedAt: 1 }));
+    expect(await t.query(api.meetings.getByPage, { pageId })).toBeNull();
+  });
+});

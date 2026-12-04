@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { markdownBlocks } from "../electron/export/markdownIn.mjs";
+import { documentFromBlockNote } from "../electron/export/model.mjs";
+import { writeMarkdown } from "../electron/export/writers/markdown.mjs";
+import { writeText } from "../electron/export/writers/text.mjs";
+
+// WHAT: reading uploaded Markdown into blocks (spec R2, R4): nothing lost, and no file can hang the app.
+const doc = (source: string) => documentFromBlockNote({ title: "T", content: JSON.stringify(markdownBlocks(source)) });
+const again = (source: string) => writeMarkdown(doc(source)).replace(/^# T\n\n/, "");
+
+describe("reading Markdown", () => {
+  it.each([
+    "###### Six\n", "plain *italic* **bold** ***both*** ~~gone~~ `code`\n", "- a\n- b\n  - c\n", "3. a\n4. b\n",
+    "- [x] done\n- [ ] open\n", "> quoted\n", "---\n", "| a | b |\n| --- | --- |\n| 1 | **2** |\n", "```js\nconst a = 1;\n```\n",
+  ])("keeps %j", (source) => {
+    expect(again(source)).toBe(source);
+  });
+  it("reads a hard break, an entity, an escape and a raw tag as text", () => {
+    expect(writeText(doc("a  \nb &amp; c&#33; \\* <b>d</b> x<br>y"))).toBe("T\n\na\nb & c! * <b>d</b> x\ny\n");
+  });
+  it("keeps blocks inside list items and quotes", () => {
+    expect(doc("- a\n\n  more\n\n> one\n>\n> - two").blocks).toMatchObject([
+      { type: "bulletListItem", children: [{ type: "paragraph" }] }, { type: "quote", children: [{ type: "bulletListItem" }] },
+    ]);
+  });
+  it("keeps raw HTML blocks as text", () => {
+    expect(writeText(doc("<div>\nhello\n</div>"))).toContain("hello");
+  });
+  it("makes a lone picture an image, and one inside a sentence a named link", () => {
+    expect(doc("![alt](https://a.example/p.png)").blocks).toMatchObject([{ type: "image", name: "alt" }]);
+    expect(doc("see ![alt](https://a.example/p.png) here").blocks).toMatchObject([{ type: "paragraph", runs: [{ text: "see " }, { text: "alt", href: "https://a.example/p.png" }, { text: " here" }] }]);
+  });
+  it("makes an unsafe link plain text", () => {
+    expect(doc("[x](javascript:alert)").blocks).toMatchObject([{ runs: [{ text: "x" }] }]);
+    expect(doc("[x](javascript:alert)").warnings).toHaveLength(1);
+  });
+  it("keeps a very long run as plain words instead of hanging on it", () => {
+    const source = "_a".repeat(200_000);
+    expect(doc(source).blocks).toMatchObject([{ type: "paragraph", runs: [{ text: source }] }]);
+  });
+  it("gives up with a clear message when nested too deeply or too slow", () => {
+    expect(() => markdownBlocks(">".repeat(5000))).toThrow("nested too deeply");
+    let clock = 0;
+    expect(() => markdownBlocks("a\n\nb\n\nc", { now: () => (clock += 6000) })).toThrow("took too long");
+  });
+});
