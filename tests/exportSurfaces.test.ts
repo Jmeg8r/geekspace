@@ -38,6 +38,6 @@ describe("the page's export API", () => {
   it("uses the checked handler, and the PDF window is never an app window", () => {
     const main = read("electron/main.mjs");
     expect(main).toContain("registerExportIpc({ handle,");
-    expect(main).toMatch(/function appWindows\(\) \{[\s\S]*?isPdfWindow\(w\)[\s\S]*?\n\}/);
+    expect(main).toMatch(/function appWindows\(\) \{[\s\S]*?isExportWindow\(w\)[\s\S]*?\n\}/);
   });
 });
