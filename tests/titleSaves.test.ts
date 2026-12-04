@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { attachDocumentSaves, settleDocument } from "../src/lib/documentSaves";
+import { attachDocumentSaves, settleDocument, settleDocuments } from "../src/lib/documentSaves";
 import { trackTitleSaves } from "../src/lib/titleSaves";
 
 // WHAT: a title's save is part of "save what is on screen first" (Codex review of PR 132, round 2):
@@ -32,15 +32,19 @@ describe("title saves", () => {
     await expect(waiting).resolves.toBeNull();
     title.detach();
   });
-  it("try a failed title once more, and say so when it fails again", async () => {
+  // Never sent again on its own: a newer title saved since, here or on a linked meeting or
+  // notes page, would be overwritten (Codex review of PR 132, round 6).
+  it("report a failed title without sending it again, until it is typed again", async () => {
     const save = vi.fn(async (_title: string): Promise<void> => { throw new Error("backend down"); });
     const title = trackTitleSaves("title-bad", save, 0);
     title.set("Lost?");
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    await expect(settleDocument("title-bad")).resolves.toMatch(/title could not be saved.*backend down/);
-    expect(save).toHaveBeenCalledTimes(2);
+    await expect(settleDocument("title-bad")).resolves.toMatch(/title could not be saved.*backend down.*Type the title again/);
+    expect(save).toHaveBeenCalledTimes(1);
     save.mockResolvedValueOnce(undefined);
+    title.set("Typed again");
     await expect(settleDocument("title-bad")).resolves.toBeNull();
+    expect(save).toHaveBeenLastCalledWith("Typed again");
     title.detach();
   });
   it("leaving sends what is waiting, and stops reporting", async () => {
@@ -81,8 +85,11 @@ describe("title saves", () => {
     await vi.waitFor(() => expect(save).toHaveBeenCalled());
     await expect(settleDocument("title-left")).resolves.toMatch(/title could not be saved/);
     fail = false;
+    const again = trackTitleSaves("title-left", save, 0);
+    again.set("Unsaved");
     await expect(settleDocument("title-left")).resolves.toBeNull();
     expect(save).toHaveBeenLastCalledWith("Unsaved");
+    again.detach();
   });
   it("a page opened again shares the same title saves", async () => {
     const save = vi.fn(async (_title: string): Promise<void> => { throw new Error("backend down"); });
@@ -92,8 +99,8 @@ describe("title saves", () => {
     await vi.waitFor(() => expect(save).toHaveBeenCalled());
     const ok = vi.fn(async (_title: string) => {});
     const second = trackTitleSaves("title-again", ok, 0);
-    await expect(settleDocument("title-again")).resolves.toBeNull();
-    expect(ok).toHaveBeenCalledWith("A");
+    await expect(settleDocument("title-again")).resolves.toMatch(/title could not be saved/);
+    expect(ok).not.toHaveBeenCalled();
     second.detach();
   });
   it("a stuck title save is covered by the same time limit as the text", async () => {
@@ -118,6 +125,17 @@ describe("title saves", () => {
     expect(saved).toEqual(["Renamed meanwhile"]);
     title.detach();
     text.detach();
+  });
+  it("a failed meeting rename never overwrites a notes-page title saved since", async () => {
+    const stored = { page: "B" };
+    const meeting = trackTitleSaves("link-meeting", async (): Promise<void> => { throw new Error("backend down"); }, 0);
+    meeting.set("A");
+    await vi.waitFor(() => expect(settleDocument("link-meeting")).resolves.toMatch(/could not be saved/));
+    const page = trackTitleSaves("link-page", async (value) => void (stored.page = value), 0);
+    await expect(settleDocuments(["link-page", "link-meeting"])).resolves.toMatch(/could not be saved/);
+    expect(stored.page).toBe("B");
+    meeting.detach();
+    page.detach();
   });
 });
 
