@@ -14,6 +14,18 @@ touches:
   - package.json
   - package-lock.json
   - tests/exportDocx.test.ts
+  - electron/main.mjs
+  - electron/preload.cjs
+  - src/components/common/ShareMenu.tsx
+  - src/components/database/RowPeek.tsx
+  - src/components/page/Editor.tsx
+  - src/components/page/PageView.tsx
+  - src/lib/documentSaves.ts
+  - src/lib/exportBridge.ts
+  - tests/exportFlush.test.ts
+  - tests/exportImages.test.ts
+  - tests/exportService.test.ts
+  - tests/exportSurfaces.test.ts
   - tests/exportFixture.ts
   - tests/exportNames.test.ts
   - tests/exportPdf.test.ts

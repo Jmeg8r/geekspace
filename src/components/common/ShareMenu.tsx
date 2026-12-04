@@ -60,15 +60,10 @@ export function ShareMenu({ source, title }: { source: ExportSource; title: () =
     >
       {() => (
         <MenuList className="w-64">
-          <MenuLabel>Export as</MenuLabel>
-          {FORMATS.map(({ format, label }) => (
-            <MenuItem key={format} icon={FileDown} label={label} onClick={() => state.kind !== "working" && void save(format)} />
-          ))}
           {state.kind === "working" && <Note>Making the file…</Note>}
           {state.kind === "failed" && <Note tone="error">{state.message}</Note>}
           {state.kind === "saved" && (
             <>
-              <MenuSeparator />
               <Note>Saved {state.saved.fileName}</Note>
               {state.saved.warnings.map((warning) => (
                 <Note key={warning}>{warning}</Note>
@@ -77,8 +72,13 @@ export function ShareMenu({ source, title }: { source: ExportSource; title: () =
               {state.saved.canShare && (
                 <MenuItem icon={Share} label="Share…" onClick={() => void act(shareExport, state.saved.exportId)} />
               )}
+              <MenuSeparator />
             </>
           )}
+          <MenuLabel>Export as</MenuLabel>
+          {FORMATS.map(({ format, label }) => (
+            <MenuItem key={format} icon={FileDown} label={label} onClick={() => state.kind !== "working" && void save(format)} />
+          ))}
         </MenuList>
       )}
     </Popover>
