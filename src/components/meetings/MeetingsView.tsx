@@ -438,7 +438,7 @@ function MeetingDetail({ meetingId, onBack }: { meetingId: Id<"meetings">; onBac
           />
           <ShareMenu
             source={{ kind: "meeting", id: meetingId }}
-            settle={meeting.pageId}
+            settle={[meetingId, ...(meeting.pageId ? [meeting.pageId] : [])]}
             title={() => title ?? meeting.title}
           />
           <button

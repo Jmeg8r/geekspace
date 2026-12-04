@@ -69,6 +69,8 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
   const update = useMutation(api.pages.update);
   const toggleFavorite = useMutation(api.pages.toggleFavorite);
   const trash = useMutation(api.pages.trash);
+  // A meeting's rename renames this page too, so Share saves the meeting first as well.
+  const meeting = useQuery(api.meetings.getByPage, { pageId: page._id });
   const navigate = useUI((s) => s.navigate);
 
   const [title, setTitle] = useState(page.title);
@@ -103,7 +105,10 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
           <Star size={16} fill={page.favorite ? "currentColor" : "none"} />
         </button>
         {page.kind === "doc" && (
-          <ShareMenu source={{ kind: "page", id: page._id }} title={() => title} />
+          <ShareMenu source={{ kind: "page", id: page._id }}
+            settle={[page._id, ...(meeting ? [meeting.meetingId] : [])]}
+            title={() => title}
+          />
         )}
         <Popover
           placement="bottom-end"
