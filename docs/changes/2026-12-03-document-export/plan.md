@@ -93,5 +93,9 @@ Share surfaces; opened Word and PDF files on both systems.
 - The generated notes line is compared with one the backend rebuilds, because the backend wrote it in its own time
   zone. The header shows this computer's time zone.
 - An original is streamed and has no size limit. A Knowledge result exports the snippet on screen, not the article.
-- Uploaded Markdown and Knowledge answers stop at 1,000,000 characters, 10,000 list items or table cells, and 5 seconds of
-  reading: the parser runs in Electron main and a 14 KB table was measured using about 1 GB before this limit.
+- Uploaded Markdown and Knowledge answers stop at 1,000,000 characters and 10,000 list items or table cells: a 14 KB
+  table was measured using about 1 GB before this limit. They are read on a worker thread that is stopped after 5
+  seconds, because the parser cannot be interrupted. A worker was seen starting from a packed app (asar) with Electron.
+- `entities` 8.1.0 (released 2026-09-07, BSD-2-Clause, no dependencies; OSV lists nothing for it) decodes `&eacute;` and
+  the like. It was already installed for tests through jsdom.
+- A quoted list, table, heading or code is exported outside the quotation, with a warning: the editor's quote holds words only.

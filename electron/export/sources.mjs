@@ -1,6 +1,7 @@
 // WHAT: reads one stored document from Convex by its kind and id (spec R2, R3, Design: Loading).
 import { uploadKind } from "./docKinds.mjs";
 import { meetingBlocks, meetingHeader, withoutRecordedLine } from "./meeting.mjs";
+import { readMarkdown } from "./readMarkdown.mjs";
 
 const MISSING = "This document could not be found.";
 const MAX_TEXT_MB = 25;
@@ -41,8 +42,7 @@ function textBlocks(text) {
 }
 
 const READ = {
-  // Loaded on first use, so the app starts no slower for having it.
-  markdown: async (text) => (await import("./markdownIn.mjs")).markdownBlocks(text),
+  markdown: readMarkdown,
   text: (text) => ({ blocks: textBlocks(text), warnings: [] }),
   code: (text) => ({ blocks: [{ type: "codeBlock", content: text }], warnings: [] }),
 };

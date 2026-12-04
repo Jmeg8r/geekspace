@@ -1,32 +1,20 @@
 // WHAT: reads Markdown text into the same blocks the editor saves (spec R2, R4).
-// WHY the limits: some text takes the parser time that grows with the square of its length, and a
-// small table can grow to millions of cells. This runs in Electron main, so either would stop the app.
+// WHY the limits: a small table can grow to millions of cells and use up the app's memory. Use
+// readMarkdown.mjs, which also limits the time.
+import { decodeHTMLStrict as decode } from "entities";
 import { Lexer, Tokenizer, getDefaults } from "marked";
 
 const MAX_CHARS = 1_000_000;
 const MAX_BLOCKS = 10_000;
 const MAX_CELLS = 10_000;
 const MAX_INLINE = 20_000;
-const MAX_MS = 5_000;
 const LONG = "A very long stretch of text was exported without its formatting.";
 const TOO_LONG = "This text is too long to convert. Save the original instead.";
 const BIG_TABLE = "This file has too large a table to convert. Save the original instead.";
-const TOO_SLOW = "This file took too long to read. Save the original instead.";
+const QUOTED = "A list, table, heading or code inside a quotation was exported outside it.";
 const TOO_DEEP = "This file is nested too deeply to export. Save the original instead.";
 
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", reg: "®", trade: "™", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”" };
-const MAX_CODE_POINT = 0x10ffff;
-
-function decode(text) {
-  return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]{2,6}));/gi, (whole, decimal, hex, name) => {
-    if (name) return Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : whole;
-    const code = decimal ? Number(decimal) : parseInt(hex, 16);
-    return code > 0 && code <= MAX_CODE_POINT ? String.fromCodePoint(code).toWellFormed() : whole;
-  });
-}
-
-function createLexer(now) {
-  const deadline = now() + MAX_MS;
+function createLexer() {
   let cells = 0;
   let nested = 0;
   // Short rows are padded to the header's width, so cells are counted before they are made.
@@ -51,7 +39,6 @@ function createLexer(now) {
     }
 
     inlineTokens(source, tokens = []) {
-      if (now() > deadline) throw new Error(TOO_SLOW);
       if (source.length <= MAX_INLINE) return super.inlineTokens(source, tokens);
       tokens.push({ type: "long", raw: source, text: source });
       return tokens;
@@ -83,11 +70,11 @@ function inline(tokens, styles, warn) {
   });
 }
 
-/** Markdown as blocks. `now` is passed in by tests. */
-export function markdownBlocks(source, { now = () => performance.now() } = {}) {
+/** Markdown as blocks. */
+export function markdownBlocks(source) {
   if (source.length > MAX_CHARS) throw new Error(TOO_LONG);
-  let warning;
-  const warn = (text) => { warning = text; };
+  const warnings = new Set();
+  const warn = (text) => warnings.add(text);
   const words = (token) => inline(token.tokens ?? [plain(token.text ?? token.raw)], {}, warn);
 
   const wrap = (type, tokens, props) => {
@@ -105,6 +92,15 @@ export function markdownBlocks(source, { now = () => performance.now() } = {}) {
     });
   }
 
+  /** The editor's quote holds words only, so each quoted paragraph becomes a quote of its own. */
+  function quoted(token) {
+    const made = block(token);
+    if (made.length === 0 || token.type === "blockquote") return made;
+    if (token.type === "paragraph" || token.type === "text" || token.type === "html") return made.map((b) => (b.type === "paragraph" ? { ...b, type: "quote" } : b));
+    warn(QUOTED);
+    return made;
+  }
+
   function block(token) {
     switch (token.type) {
       case "space":
@@ -112,7 +108,7 @@ export function markdownBlocks(source, { now = () => performance.now() } = {}) {
       case "heading": return [{ type: "heading", props: { level: token.depth }, content: words(token) }];
       case "hr": return [{ type: "divider" }];
       case "code": return [{ type: "codeBlock", props: { language: token.lang ?? "" }, content: token.text }];
-      case "blockquote": return [wrap("quote", token.tokens)];
+      case "blockquote": return token.tokens.flatMap(quoted);
       case "list": return list(token);
       case "table": {
         const row = (cells) => ({ cells: cells.map((cell) => words(cell)) });
@@ -130,8 +126,8 @@ export function markdownBlocks(source, { now = () => performance.now() } = {}) {
   const blocks = (tokens) => tokens.flatMap(block);
 
   try {
-    const out = blocks(createLexer(now).lex(source));
-    return { blocks: out, warnings: warning ? [warning] : [] };
+    const out = blocks(createLexer().lex(source));
+    return { blocks: out, warnings: [...warnings] };
   } catch (err) {
     if (err instanceof RangeError) throw new Error(TOO_DEEP, { cause: err });
     throw err;

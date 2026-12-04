@@ -47,6 +47,7 @@
     "convex": "^1.41.0",
     "date-fns": "^4.1.0",
     "docx": "9.16.0",
+    "entities": "8.1.0",
     "lucide-react": "^1.17.0",
     "marked": "18.2.1",
     "react": "^19.0.0",

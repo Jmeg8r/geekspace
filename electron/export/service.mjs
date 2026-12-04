@@ -100,7 +100,7 @@ export function createExportService({ load, original, chooseFile, showInFolder, 
   }
 
   async function conversionOf({ kind, id, format, title, knowledge }) {
-    const stored = kind === "knowledge" ? (await import("./knowledge.mjs")).knowledgeDocument(knowledge) : await load({ kind, id });
+    const stored = kind === "knowledge" ? await (await import("./knowledge.mjs")).knowledgeDocument(knowledge) : await load({ kind, id });
     const doc = documentFromBlockNote({ ...stored, title: title ?? stored.title });
     return { name: exportFileName(doc.title, format), extension: format, make: () => convert[format](doc) };
   }

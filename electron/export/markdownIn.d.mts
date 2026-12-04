@@ -5,4 +5,4 @@ export interface SavedBlock {
   content?: string | object;
   children?: SavedBlock[];
 }
-export function markdownBlocks(source: string, options?: { now?: () => number }): { blocks: SavedBlock[]; warnings: string[] };
+export function markdownBlocks(source: string): { blocks: SavedBlock[]; warnings: string[] };
