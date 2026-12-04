@@ -134,3 +134,6 @@ Share surfaces; opened Word and PDF files on both systems.
   so titles land in the order typed. Typing again merges with its own waiting save, never one on its way.
 - Codex round 9 on step 7 (James chose to fix it here): a failed title is kept until typed again, and a meeting
   that gains a notes page moves its waiting titles to the front of that queue, after any save still on its way.
+- Codex round 10 on step 7, design change (James chose it): one title queue for the whole window. Titles save in the
+  order typed across every document, nothing moves between queues, and a failure is recorded for its document and
+  never resent. A stuck title save holds the rest; the 10-second settle limit then says the backend has not answered.

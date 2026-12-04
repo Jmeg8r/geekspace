@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachDocumentSaves, settleDocument, settleDocuments } from "../src/lib/documentSaves";
-import { titleWaiting, trackTitleSaves } from "../src/lib/titleSaves";
+import { resetTitleSaves, titleWaiting, trackTitleSaves } from "../src/lib/titleSaves";
 
 // WHAT: a title's save is part of "save what is on screen first" (Codex review of PR 132, round 2):
 // a waiting title edit is sent now, and a failed one stops the export with a reason.
 const PAUSE_MS = 400;
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  resetTitleSaves();
+});
 
 describe("title saves", () => {
   it("send a waiting title edit at once when the document is settled", async () => {
@@ -162,8 +165,8 @@ describe("title saves", () => {
     expect(calls).toEqual(["A", "B"]);
     title.detach();
   });
-  // Codex review of PR 132, round 8: renaming a meeting renames its notes page, so their title
-  // saves share one queue and land in the order they were typed.
+  // Codex review of PR 132, round 8: renaming a meeting renames its notes page, so title saves
+  // share one queue and land in the order they were typed.
   it("a meeting and its notes page save titles in the order they were typed", async () => {
     const stored = { meeting: "", page: "" };
     const calls: string[] = [];
@@ -179,7 +182,7 @@ describe("title saves", () => {
       calls.push(`page:${value}`);
       stored.page = value;
     };
-    const meeting = trackTitleSaves("order-meeting", renameMeeting, 0, { group: "order-page" });
+    const meeting = trackTitleSaves("order-meeting", renameMeeting, 0);
     const page = trackTitleSaves("order-page", renamePage, 0);
     meeting.set("A");
     await vi.waitFor(() => expect(calls).toEqual(["meeting:A"]));
@@ -218,7 +221,7 @@ describe("title saves", () => {
     expect(titleWaiting("left-failed")).toBe(true);
     await expect(settleDocument("left-failed")).resolves.toMatch(/could not be saved/);
   });
-  it("a meeting that gains a notes page keeps its old queue until it is empty", async () => {
+  it("a meeting that gains a notes page keeps its titles in order", async () => {
     const calls: string[] = [];
     let releaseA = () => {};
     const save = (value: string) => {
@@ -230,7 +233,7 @@ describe("title saves", () => {
     await vi.waitFor(() => expect(calls).toEqual(["A"]));
     before.set("B");
     before.detach();
-    const after = trackTitleSaves("gain-meeting", save, 0, { group: "gain-page" });
+    const after = trackTitleSaves("gain-meeting", save, 0);
     after.set("C");
     const settling = settleDocument("gain-meeting");
     releaseA();

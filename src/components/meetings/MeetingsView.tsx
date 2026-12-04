@@ -396,15 +396,11 @@ function MeetingDetail({ meetingId, onBack }: { meetingId: Id<"meetings">; onBac
   // Tracked, so an export saves a rename first (docs/changes/2026-12-03-document-export). Made in an
   // effect, not at render: React's development double-mount would otherwise detach it.
   const saveTitle = useRef<ReturnType<typeof trackTitleSaves> | null>(null);
-  // Its saves share the notes page's queue: a rename renames that page too (Codex review of PR 132, round 8).
-  const notesPageId = meeting?.pageId;
   useEffect(() => {
-    const s = trackTitleSaves(meetingId, async (value) => void (await rename({ meetingId, title: value })), TITLE_PAUSE_MS, {
-      group: notesPageId ?? meetingId,
-    });
+    const s = trackTitleSaves(meetingId, async (value) => void (await rename({ meetingId, title: value })), TITLE_PAUSE_MS);
     saveTitle.current = s;
     return () => s.detach();
-  }, [meetingId, notesPageId, rename]);
+  }, [meetingId, rename]);
 
   if (meeting === undefined) {
     return <div className="flex h-full items-center justify-center text-ink-3">Loading…</div>;

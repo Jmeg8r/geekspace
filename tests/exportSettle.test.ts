@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachDocumentSaves, settleDocuments } from "../src/lib/documentSaves";
-import { trackTitleSaves } from "../src/lib/titleSaves";
+import { resetTitleSaves, trackTitleSaves } from "../src/lib/titleSaves";
 import { answerSettleRequests } from "../src/lib/exportSettle";
 import { createSettleBridge, documentsToSettle } from "../electron/export/settle.mjs";
 
@@ -55,6 +55,7 @@ describe("the window's side", () => {
 });
 
 describe("settling several documents", () => {
+  afterEach(() => resetTitleSaves());
   it("repeats until every one is quiet: a rename typed while another document saves is caught", async () => {
     let releaseText = () => {};
     const text = attachDocumentSaves("set-page", { save: () => new Promise<void>((resolve) => (releaseText = resolve)) });
