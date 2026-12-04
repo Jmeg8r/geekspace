@@ -82,6 +82,14 @@ describe("limits", () => {
     expect((await loader(() => reply(PNG)).addImages(many(50))).warnings).toEqual([]);
     await expect(loader(() => reply(PNG)).addImages(many(51))).rejects.toThrow("more than 50 pictures");
   });
+  it("counts every copy of one picture toward both limits", async () => {
+    const copies = (n: number) => doc(Array.from({ length: n }, () => url(1)));
+    expect((await loader(() => reply(PNG)).addImages(copies(50))).warnings).toEqual([]);
+    await expect(loader(() => reply(PNG)).addImages(copies(51))).rejects.toThrow("more than 50 pictures");
+    const nine = Buffer.concat([PNG, Buffer.alloc(9 * 1024 * 1024)]);
+    await expect(loader(() => reply(nine)).addImages(copies(12))).rejects.toThrow("over 100 MB");
+    expect((await loader(() => reply(nine)).addImages(copies(11))).warnings).toEqual([]);
+  });
   it("accepts a 10 MB picture and refuses one byte more", async () => {
     const size = (n: number) => Buffer.concat([PNG, Buffer.alloc(n - PNG.length)]);
     const max = 10 * 1024 * 1024;
