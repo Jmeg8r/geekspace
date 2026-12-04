@@ -65,7 +65,8 @@ describe("settling several documents", () => {
     const settled = vi.fn();
     answerSettleRequests({ onSettle: (cb) => { handler = cb; return () => {}; }, settled });
     handler!({ requestId: "r3", documentIds: ["set-meeting", "set-page"] });
-    await Promise.resolve();
+    // Long enough for the meeting to be settled and the page's text save to be the one waiting.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     meeting.set("Renamed meanwhile");
     releaseText();
     await vi.waitFor(() => expect(settled).toHaveBeenCalledWith({ requestId: "r3", problem: null }));
