@@ -12,7 +12,7 @@ const api = {
   },
   // Share (electron/export/): a page names a document and a format; it never names a file.
   exports: {
-    save: ({ kind, id, format, title }) => invoke("gs:export:save", { kind, id, format, title }),
+    save: ({ kind, id, format, title, knowledge }) => invoke("gs:export:save", { kind, id, format, title, knowledge }),
     reveal: ({ exportId }) => invoke("gs:export:reveal", { exportId }),
     share: ({ exportId }) => invoke("gs:export:share", { exportId }),
   },

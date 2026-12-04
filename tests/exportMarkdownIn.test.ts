@@ -5,7 +5,10 @@ import { writeMarkdown } from "../electron/export/writers/markdown.mjs";
 import { writeText } from "../electron/export/writers/text.mjs";
 
 // WHAT: reading uploaded Markdown into blocks (spec R2, R4): nothing lost, and no file can hang the app.
-const doc = (source: string) => documentFromBlockNote({ title: "T", content: JSON.stringify(markdownBlocks(source)) });
+const doc = (source: string) => {
+  const { blocks, warnings } = markdownBlocks(source);
+  return documentFromBlockNote({ title: "T", content: JSON.stringify(blocks), warnings });
+};
 const again = (source: string) => writeMarkdown(doc(source)).replace(/^# T\n\n/, "");
 
 describe("reading Markdown", () => {
@@ -37,6 +40,7 @@ describe("reading Markdown", () => {
   it("keeps a very long run as plain words instead of hanging on it", () => {
     const source = "_a".repeat(200_000);
     expect(doc(source).blocks).toMatchObject([{ type: "paragraph", runs: [{ text: source }] }]);
+    expect(doc(source).warnings).toEqual(["A very long stretch of text was exported without its formatting."]);
   });
   it("gives up with a clear message when nested too deeply or too slow", () => {
     expect(() => markdownBlocks(">".repeat(5000))).toThrow("nested too deeply");

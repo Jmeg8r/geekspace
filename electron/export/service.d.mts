@@ -1,16 +1,24 @@
 // WHAT: types for the desktop side of Share.
 import type fs from "node:fs";
 import type { ExportDoc } from "./model.mjs";
+import type { KnowledgeExport } from "./knowledge.mjs";
 import type { ExportFormat } from "./names.mjs";
 export interface StoredDocument {
   title: string;
   content: string | undefined;
   header?: string[];
+  warnings?: string[];
 }
+export interface OriginalFile {
+  name: string;
+  open(): Promise<AsyncIterable<Uint8Array>>;
+}
+/** `id` is for everything stored; Knowledge is not stored, so it sends `knowledge` instead. */
 export interface ExportRequest {
-  kind: "page" | "row";
-  id: string;
-  format: ExportFormat;
+  kind: "page" | "row" | "meeting" | "doc" | "knowledge";
+  id?: string;
+  knowledge?: KnowledgeExport;
+  format: ExportFormat | "original";
   title?: string;
 }
 export type ExportResult =
@@ -18,7 +26,8 @@ export type ExportResult =
   | { status: "saved"; exportId: string; fileName: string; warnings: string[]; canShare: boolean };
 export function createExportService(deps: {
   load: (source: any) => Promise<StoredDocument>;
-  chooseFile: (options: { defaultPath: string; format: ExportFormat }) => Promise<string | null>;
+  original: (id: string) => Promise<OriginalFile>;
+  chooseFile: (options: { defaultPath: string; format: ExportFormat | "original"; extension: string }) => Promise<string | null>;
   showInFolder: (file: string) => void;
   shareFile: (file: string) => void;
   writePdf: (doc: ExportDoc) => Promise<{ data: Buffer; warnings: string[] }>;

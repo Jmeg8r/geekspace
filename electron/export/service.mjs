@@ -5,9 +5,10 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { IMAGE_BY_NAME, documentFromBlockNote } from "./model.mjs";
-import { EXPORT_FORMATS, exportFileName } from "./names.mjs";
+import { EXPORT_FORMATS, exportFileName, originalFileName } from "./names.mjs";
 
-const KINDS = ["page", "row"];
+const KINDS = ["page", "row", "meeting", "doc"];
+const ORIGINAL = "original";
 const ID = /^[a-z0-9]{1,64}$/i;
 const MAX_TITLE = 1000;
 const MAX_REMEMBERED = 100;
@@ -16,11 +17,12 @@ const NO_PICTURES = "Pictures are not included in Markdown or text files.";
 
 const hasImage = (blocks) => blocks.some((b) => b.type === "image" || hasImage(b.children));
 
-function checked({ kind, id, format, title }) {
+function checked({ kind, id, format, title, knowledge }) {
   const titleOk = title === undefined || (typeof title === "string" && title.length <= MAX_TITLE);
-  if (!KINDS.includes(kind) || typeof id !== "string" || !ID.test(id) || !EXPORT_FORMATS.includes(format) || !titleOk)
-    throw new Error("Invalid export request");
-  return { kind, id, format, title };
+  const sourceOk = kind === "knowledge" ? id === undefined : KINDS.includes(kind) && typeof id === "string" && ID.test(id);
+  const formatOk = EXPORT_FORMATS.includes(format) || (kind === "doc" && format === ORIGINAL);
+  if (!sourceOk || !formatOk || !titleOk) throw new Error("Invalid export request");
+  return { kind, id, format, title, knowledge };
 }
 
 /** Text formats name each picture instead; one warning says so. */
@@ -29,7 +31,7 @@ function withoutPictures(doc) {
   return { ...doc, warnings: hasImage(doc.blocks) ? [...warnings, NO_PICTURES] : warnings };
 }
 
-export function createExportService({ load, chooseFile, showInFolder, shareFile, writePdf, addImages, platform, rename = fs.promises.rename, link = fs.promises.link }) {
+export function createExportService({ load, original, chooseFile, showInFolder, shareFile, writePdf, addImages, platform, rename = fs.promises.rename, link = fs.promises.link }) {
   const made = new Map();
   const canShare = platform === "darwin";
 
@@ -97,16 +99,28 @@ export function createExportService({ load, chooseFile, showInFolder, shareFile,
     return file;
   }
 
+  async function conversionOf({ kind, id, format, title, knowledge }) {
+    const stored = kind === "knowledge" ? (await import("./knowledge.mjs")).knowledgeDocument(knowledge) : await load({ kind, id });
+    const doc = documentFromBlockNote({ ...stored, title: title ?? stored.title });
+    return { name: exportFileName(doc.title, format), extension: format, make: () => convert[format](doc) };
+  }
+
+  /** The upload's own bytes, streamed, so a large video is never all in memory. */
+  async function copyOf({ id }) {
+    const file = await original(id);
+    const name = originalFileName(file.name);
+    return { name, extension: path.extname(name).slice(1).toLowerCase(), make: async () => ({ data: await file.open(), warnings: [] }) };
+  }
+
   return {
     async exportDocument(request) {
-      const { kind, id, format, title } = checked(request);
-      const stored = await load({ kind, id });
-      const doc = documentFromBlockNote({ ...stored, title: title ?? stored.title });
-      const chosen = await chooseFile({ defaultPath: exportFileName(doc.title, format), format });
+      const asked = checked(request);
+      const { name, extension, make } = asked.format === ORIGINAL ? await copyOf(asked) : await conversionOf(asked);
+      const chosen = await chooseFile({ defaultPath: name, format: asked.format, extension });
       if (!chosen) return { status: "cancelled" };
-      const hasExtension = path.extname(chosen).toLowerCase() === `.${format}`;
-      const target = hasExtension ? chosen : `${chosen}.${format}`;
-      const { data, warnings } = await convert[format](doc);
+      const hasExtension = !extension || path.extname(chosen).toLowerCase() === `.${extension}`;
+      const target = hasExtension ? chosen : `${chosen}.${extension}`;
+      const { data, warnings } = await make();
       // The Save dialog asked about replacing the name it was given, not one changed here.
       await write(target, data, hasExtension);
       return { status: "saved", exportId: remember(target), fileName: path.basename(target), warnings, canShare };

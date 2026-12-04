@@ -178,10 +178,10 @@ function parse(content) {
 }
 
 /** Read one saved document. Throws on unreadable or over-limit content; never exports part of it. */
-export function documentFromBlockNote({ title, content, header = [] }) {
+export function documentFromBlockNote({ title, content, header = [], warnings = [] }) {
   const reader = createReader();
   const blocks = reader.list(parse(content), 0);
-  return { title: asText(title).trim() || "Untitled", header, blocks, warnings: [...reader.warnings] };
+  return { title: asText(title).trim() || "Untitled", header, blocks, warnings: [...warnings, ...reader.warnings] };
 }
 
 const blankCell = () => ({ runs: [], colspan: 1 });

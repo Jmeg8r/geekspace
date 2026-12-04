@@ -41,7 +41,7 @@ export interface ExportDoc {
 }
 export const IMAGE_BY_NAME: string;
 export const MODEL_BLOCK_TYPES: string[];
-export function documentFromBlockNote(input: { title: string; content: string | undefined; header?: string[] }): ExportDoc;
+export function documentFromBlockNote(input: { title: string; content: string | undefined; header?: string[]; warnings?: string[] }): ExportDoc;
 export function tableGrid(rows: ExportCell[][]): ExportRun[][][];
 export interface ExportMergedCell {
   runs: ExportRun[];

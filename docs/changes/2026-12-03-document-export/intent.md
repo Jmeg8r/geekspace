@@ -19,6 +19,15 @@ touches:
   - electron/preload.cjs
   - src/components/common/ShareMenu.tsx
   - src/components/database/RowPeek.tsx
+  - convex/meetings.ts
+  - convex/schema.ts
+  - src/components/docs/DocViewer.tsx
+  - src/components/meetings/MeetingsView.tsx
+  - src/components/search/KnowledgePage.tsx
+  - tests/exportKnowledge.test.ts
+  - tests/exportMarkdownIn.test.ts
+  - tests/exportSources.test.ts
+  - tests/meetingsData.test.ts
   - src/components/page/Editor.tsx
   - src/components/page/PageView.tsx
   - src/lib/documentSaves.ts

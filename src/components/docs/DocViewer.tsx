@@ -4,7 +4,9 @@ import { Eye, Loader2, Trash2, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import type { RowTitle } from "../../lib/viewLogic";
+import { uploadFormats } from "../../lib/exportBridge";
 import { cn } from "../../lib/utils";
+import { ShareMenu } from "../common/ShareMenu";
 
 export type DocItem = Doc<"docs"> & { url: string | null };
 
@@ -124,6 +126,7 @@ function DocViewerBody({
               <Eye size={13} /> Open
             </button>
           )}
+          <ShareMenu source={{ kind: "doc", id: doc._id }} formats={uploadFormats(doc.name, doc.mime)} />
           <button
             title="Delete file"
             onClick={() => {

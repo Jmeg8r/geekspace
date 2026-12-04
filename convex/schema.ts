@@ -193,7 +193,9 @@ export default defineSchema({
     pageId: v.optional(v.id("pages")), // generated notes page
     generatedContent: v.optional(v.string()), // what the app last wrote to that page; a mismatch means you edited it
     eventId: v.optional(v.id("events")), // linked calendar event
-  }).index("by_startedAt", ["startedAt"]),
+  })
+    .index("by_startedAt", ["startedAt"])
+    .index("by_pageId", ["pageId"]),
 
   // ---- Day Recorder (docs/changes/2026-10-18-day-recorder/) ----
   // Raw media lives on disk under the media root; these tables hold the index and the text.

@@ -9,26 +9,30 @@ import {
   shareExport,
   type ExportFormat,
   type ExportSource,
+  type FormatChoice,
 } from "../../lib/exportBridge";
 import { MenuItem, MenuLabel, MenuList, MenuSeparator } from "./Menu";
 import { Popover } from "./Popover";
 
 // WHAT: the Share button: pick a format, save the file, then open or share it.
-// `title` reads the title on screen, which can be newer than the saved one.
+// `title` reads the title on screen, which can be newer than the saved one. `settle` is the document
+// to save first, when it is not the source itself (a meeting's notes page).
 
 type Saved = { exportId: string; fileName: string; warnings: string[]; canShare: boolean };
 type State = { kind: "ready" } | { kind: "working" } | { kind: "saved"; saved: Saved } | { kind: "failed"; message: string };
 
-export function ShareMenu({ source, title }: { source: ExportSource; title: () => string }) {
+type ShareMenuProps = { source: ExportSource; title?: () => string; settle?: string; formats?: FormatChoice[] };
+
+export function ShareMenu({ source, title, settle, formats = FORMATS }: ShareMenuProps) {
   const [state, setState] = useState<State>({ kind: "ready" });
   const fail = (message: string) => setState({ kind: "failed", message });
 
   async function save(format: ExportFormat) {
     setState({ kind: "working" });
     try {
-      const problem = await settleDocument(source.id);
+      const problem = await settleDocument(settle ?? (source.kind === "knowledge" ? "" : source.id));
       if (problem) return fail(problem);
-      const result = await saveExport({ ...source, format, title: title() });
+      const result = await saveExport({ ...source, format, title: title?.() });
       if (!result.ok) return fail(result.error);
       setState(result.data.status === "saved" ? { kind: "saved", saved: result.data } : { kind: "ready" });
     } catch (error) {
@@ -76,7 +80,7 @@ export function ShareMenu({ source, title }: { source: ExportSource; title: () =
             </>
           )}
           <MenuLabel>Export as</MenuLabel>
-          {FORMATS.map(({ format, label }) => (
+          {formats.map(({ format, label }) => (
             <MenuItem key={format} icon={FileDown} label={label} onClick={() => state.kind !== "working" && void save(format)} />
           ))}
         </MenuList>

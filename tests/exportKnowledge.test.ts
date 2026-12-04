@@ -10,7 +10,7 @@ const write = (value: Parameters<typeof knowledgeDocument>[0]) => writeMarkdown(
 describe("Knowledge", () => {
   it("writes the answer, then the results", () => {
     expect(write({ answer: { question: "How?", text: "Like **this**" }, found: { question: "How?", results: [HIT] } })).toBe(
-      "# How?\n\n## Answer\n\nLike **this**\n\n## Results\n\n### [Setup](https://a.example/s)\n\nStart\n\nHow \\*to\\*\n\n91% match\n",
+      "# How?\n\n## Answer\n\nLike **this**\n\n## Results\n\n### [Setup](<https://a.example/s>)\n\nStart\n\nHow \\*to\\*\n\n91% match\n",
     );
   });
   it("names both questions when they differ", () => {
@@ -23,8 +23,8 @@ describe("Knowledge", () => {
     expect(write({ answer: null, found: { question: "Q", results: [{ title: "T", score: 1, snippet: "s" }] } })).toContain("### T");
   });
   it.each([
-    [undefined], [null], ["text"], [{}], [{ answer: null, found: null }], [{ answer: { question: "q" }, found: null }],
-    [{ answer: { question: "q", text: "x".repeat(1_000_001) }, found: null }], [{ answer: { question: "q".repeat(1001), text: "a" }, found: null }],
+    [undefined], ["text"], [{}], [{ answer: null, found: null }], [{ answer: { question: "q" }, found: null }],
+    [{ answer: { question: "q", text: "x".repeat(1_000_001) }, found: null }], [{ answer: { question: "q".repeat(10_001), text: "a" }, found: null }],
     [{ answer: null, found: { question: "q", results: [] } }], [{ answer: null, found: { question: "q", results: Array(101).fill(HIT) } }],
     [{ answer: null, found: { question: "q", results: [{ ...HIT, score: "high" }] } }], [{ answer: null, found: { question: "q", results: [null] } }],
   ])("refuses %#", (value) => {

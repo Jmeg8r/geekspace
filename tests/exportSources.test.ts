@@ -11,7 +11,11 @@ const text = (value: string) => [{ type: "text", text: value, styles: {} }];
 const blocks = (...items: object[]) => JSON.stringify(items);
 const para = (content: string | object[], over = {}) => ({ type: "paragraph", content, ...over });
 
-type Answers = Record<string, object | null>;
+type Facts = { startedAt: number; durationSec?: number; modelUsed?: string; recordedLine?: string };
+type Page = { title: string; content: string; kind: string; trashed: boolean };
+type Meeting = Partial<Facts> & { title: string; pageId?: string; summary?: string; keyPoints?: string[]; decisions?: string[]; actionItems?: string[]; transcript?: string };
+type Upload = { name: string; mime: string; size: number; url: string | null };
+type Answers = { [query: string]: Facts | Page | Meeting | Upload | null };
 const setup = (answers: Answers, body: string | Uint8Array<ArrayBuffer> = "") => {
   const fetchStored = vi.fn(async (_url: string) => new Response(body));
   return { fetchStored, ...createLoader(async (name: string) => answers[name] ?? null, { fetchStored, timeZone: "UTC" }) };
@@ -19,7 +23,7 @@ const setup = (answers: Answers, body: string | Uint8Array<ArrayBuffer> = "") =>
 const page = (content: string) => ({ title: "Standup", content, kind: "doc", trashed: false });
 
 describe("a meeting's notes page", () => {
-  const load = (content: string, meeting: object | null = FACTS) =>
+  const load = (content: string, meeting: Facts | null = FACTS) =>
     setup({ "pages:get": page(content), "meetings:getByPage": meeting }).load({ kind: "page", id: "p1" });
 
   it("has the header once: the generated line is dropped, as saved by the app or by the editor", async () => {
@@ -54,7 +58,7 @@ describe("a meeting", () => {
   const MEETING = {
     title: "Standup", pageId: "p1", ...FACTS, summary: "First.\n\nSecond.", keyPoints: ["k"], decisions: ["d"], actionItems: ["a"], transcript: "one\ntwo",
   };
-  const load = (meeting: object | null, notes: object | null) =>
+  const load = (meeting: Meeting | null, notes: Page | null) =>
     setup({ "meetings:get": meeting, "pages:get": notes, "meetings:getByPage": FACTS }).load({ kind: "meeting", id: "m1" });
 
   it("with a notes page exports that page, edits included", async () => {
@@ -93,7 +97,7 @@ describe("an uploaded file", () => {
 
   it("of Markdown keeps its structure", async () => {
     expect(await markdown("Plan.md", "text/markdown", "# Top\n\n- one\n  - two\n\n**bold** [x](https://a.example/)\n"))
-      .toBe("# Plan\n\n# Top\n\n- one\n  - two\n\n**bold** [x](https://a.example/)\n");
+      .toBe("# Plan\n\n# Top\n\n- one\n  - two\n\n**bold** [x](<https://a.example/>)\n");
   });
   it("of Markdown is known by its name when its type is only text", async () => {
     expect(await markdown("a.markdown", "text/plain; charset=utf-8", "- one")).toBe("# a\n\n- one\n");

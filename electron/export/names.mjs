@@ -18,20 +18,32 @@ function trimEnds(text) {
   return text.slice(start, end);
 }
 
-/** "<safe title>.<format>": never empty, reserved, over-long, or a path. */
-export function exportFileName(title, format) {
-  if (!EXPORT_FORMATS.includes(format)) throw new Error(`Unknown export format: ${format}`);
-  const extension = `.${format}`;
-  let base = trimEnds(String(title ?? "").toWellFormed().replace(FORBIDDEN, ""));
-  const dot = base.lastIndexOf(".");
-  if (dot > 0 && EXPORT_FORMATS.includes(base.slice(dot + 1).toLowerCase())) base = trimEnds(base.slice(0, dot));
-  if (RESERVED.test(base)) base = `_${base}`;
-
+/** The longest safe name made of `base` and `extension`: never empty, reserved, or a path. */
+function fit(base, extension) {
+  const start = RESERVED.test(base) ? `_${base}` : base;
   let kept = "";
-  for (const char of base) {
+  for (const char of start) {
     const next = kept + char + extension;
     if (next.length > MAX_NAME_CHARS || Buffer.byteLength(next) > MAX_NAME_BYTES) break;
     kept += char;
   }
   return (trimEnds(kept) || "Untitled") + extension;
+}
+
+const clean = (text) => trimEnds(String(text ?? "").toWellFormed().replace(FORBIDDEN, ""));
+
+/** "<safe title>.<format>": never empty, reserved, over-long, or a path. */
+export function exportFileName(title, format) {
+  if (!EXPORT_FORMATS.includes(format)) throw new Error(`Unknown export format: ${format}`);
+  let base = clean(title);
+  const dot = base.lastIndexOf(".");
+  if (dot > 0 && EXPORT_FORMATS.includes(base.slice(dot + 1).toLowerCase())) base = trimEnds(base.slice(0, dot));
+  return fit(base, `.${format}`);
+}
+
+/** An upload's own name, made safe the same way. Its extension is kept as it is. */
+export function originalFileName(name) {
+  const base = clean(name);
+  const extension = /\.[^.\s]{1,16}$/.exec(base)?.[0] ?? "";
+  return fit(trimEnds(base.slice(0, base.length - extension.length)), extension);
 }
