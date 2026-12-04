@@ -6,7 +6,7 @@ describe("exportFileName", () => {
   it("removes forbidden characters and paths", () => {
     expect(exportFileName('a<b>:"/\\|?*\u0000c', "md")).toBe("abc.md");
     expect(exportFileName("../../etc/passwd", "txt")).toBe("etcpasswd.txt");
-    expect(exportFileName("invoice‮fdp", "md")).toBe("invoicefdp.md");
+    expect(exportFileName("invoice\u202efdp", "md")).toBe("invoicefdp.md");
   });
   it("falls back when nothing is left and trims dots and spaces", () => {
     expect(exportFileName(" .. ", "md")).toBe("Untitled.md");

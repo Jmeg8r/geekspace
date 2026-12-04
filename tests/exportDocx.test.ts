@@ -175,7 +175,7 @@ describe("Word tables", () => {
 
 describe("Word safety", () => {
   it("removes characters XML forbids and keeps the rest", async () => {
-    const w = await word([{ type: "paragraph", content: "a\u0000b\u000bc￾d\ud800e 😀 <&>" }], ["h\u0001"], "t\u0002<x>");
+    const w = await word([{ type: "paragraph", content: "a\u0000b\u000bc\ufffed\ud800e 😀 <&>" }], ["h\u0001"], "t\u0002<x>");
     expect(w.textOf(w.find("abcde"))).toBe("abcde 😀 <&>");
     expect(w.textOf(w.find("t<x>"))).toBe("t<x>");
     w.read("docProps/core.xml");
