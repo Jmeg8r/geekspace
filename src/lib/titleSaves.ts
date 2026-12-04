@@ -48,6 +48,12 @@ function forgetIfDone(documentId: string, entry: Entry) {
   if (entry.mounts === 0 && entry.wanted === null && !entry.running && entries.get(documentId) === entry) entries.delete(documentId);
 }
 
+/** True while a title of this document is typed, saving, or failed. */
+export function titleWaiting(documentId: string): boolean {
+  const entry = entries.get(documentId);
+  return Boolean(entry && (entry.wanted !== null || entry.running));
+}
+
 /** Saves what is waiting, trying a failed title once more. Resolves to why it is not saved, or null. */
 export async function settleTitle(documentId: string): Promise<string | null> {
   const entry = entries.get(documentId);
@@ -73,6 +79,8 @@ export function trackTitleSaves(documentId: string, save: (title: string) => Pro
       if (entry.timer) clearTimeout(entry.timer);
       entry.timer = setTimeout(() => void drain(entry), pauseMs);
     },
+    /** Sends what is waiting now. */
+    flush: () => void drain(entry),
     /** Sends what is waiting. Until it is saved, an export of this document still asks about it. */
     detach() {
       entry.mounts -= 1;

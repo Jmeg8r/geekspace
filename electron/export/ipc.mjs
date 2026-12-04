@@ -8,7 +8,7 @@ import { createImageDecoder } from "./imageDecoder.mjs";
 import { createImageLoader } from "./images.mjs";
 import { isLocalStorageUrl } from "../desktopSafety.mjs";
 import { createExportTool } from "./agentTool.mjs";
-import { createSettleBridge } from "./settle.mjs";
+import { createSettleBridge, documentsToSettle } from "./settle.mjs";
 import { createExportService } from "./service.mjs";
 import { createLoader } from "./sources.mjs";
 import { createPdfWriter } from "./writers/pdf.mjs";
@@ -61,12 +61,7 @@ export function registerExportIpc({ handle, convexUrl, appWindow }) {
     timeoutMs: SETTLE_MS,
   });
   handle("gs:export:settled", (reply) => bridge.answer(reply ?? {}));
-  async function settle({ kind, id }) {
-    if (kind === "page" || kind === "row") return bridge.request([id]);
-    if (kind !== "meeting") return null; // An upload is never edited here.
-    const meeting = await query("meetings:get", { meetingId: id });
-    return bridge.request(meeting?.pageId ? [meeting.pageId] : []);
-  }
+  const settle = async (source) => bridge.request(await documentsToSettle(source, query));
   // ARCHITECT's files go here, never anywhere it names (spec R7).
   const agentTool = createExportTool({ service, folder: () => path.join(app.getPath("userData"), "exports"), now: () => new Date(), settle });
   return { agentTool, isExportWindow: (window) => pdf.isPdfWindow(window) || decoder.isDecoderWindow(window) };

@@ -120,3 +120,7 @@ Share surfaces; opened Word and PDF files on both systems.
 - Codex round 3 on step 7: one title tracker per document for the life of the window (like the editor queues), so a
   title still saving or failed is not forgotten when its page is left; a newer title is never traded for an older
   failed one; title and text share the 10-second limit.
+- Codex round 4 on step 7: settling repeats until title and text are both quiet. Meeting renames and title cells in
+  database tables are tracked too, and a meeting export settles the meeting and its notes page. Continued past
+  round 4 because each fix is small and clear (stop rule 6). A meeting renamed just before leaving its page was
+  never saved before; it now is.

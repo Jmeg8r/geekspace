@@ -1,5 +1,5 @@
 import { createSaveQueue } from "./saveQueue";
-import { settleTitle } from "./titleSaves";
+import { settleTitle, titleWaiting } from "./titleSaves";
 
 // WHAT: one save queue per document for the life of the window, shared by every editor
 // mount of that document. Saves report to whichever editor is mounted now.
@@ -75,22 +75,28 @@ export async function settleDocument(documentId: string, { timeoutMs = SETTLE_MS
     timer = setTimeout(() => resolve("timeout"), timeoutMs);
   });
   try {
-    // The title and the text share one time limit.
-    const title = await Promise.race([settleTitle(documentId), timeout]);
-    if (title === "timeout") return NO_ANSWER;
-    if (title) return title;
-    const entry = entries.get(documentId);
-    if (!entry) return null;
-    entry.hooks.push?.();
-    // One flush can end while a newer edit, made meanwhile, is still waiting.
-    do {
-      const result = await Promise.race([entry.queue.flush(), timeout]);
-      if (result === "timeout" || Date.now() > expired) return NO_ANSWER;
-      const error = entry.queue.error();
-      if (error) return `Your latest edits could not be saved: ${error}`;
-    } while (entry.queue.inFlight() !== undefined);
-    if (entry.queue.hasUnsaved()) return "This document has unsaved edits. Settle the notice above it first.";
-    return entry.hooks.problem?.() ?? null;
+    // The title and the text share one time limit, and are settled until neither has anything
+    // left: a title can be retyped while the text is still saving.
+    for (;;) {
+      const title = await Promise.race([settleTitle(documentId), timeout]);
+      if (title === "timeout") return NO_ANSWER;
+      if (title) return title;
+      const entry = entries.get(documentId);
+      if (entry) {
+        entry.hooks.push?.();
+        // One flush can end while a newer edit, made meanwhile, is still waiting.
+        do {
+          const result = await Promise.race([entry.queue.flush(), timeout]);
+          if (result === "timeout" || Date.now() > expired) return NO_ANSWER;
+          const error = entry.queue.error();
+          if (error) return `Your latest edits could not be saved: ${error}`;
+        } while (entry.queue.inFlight() !== undefined);
+      }
+      if (titleWaiting(documentId)) continue;
+      if (!entry) return null;
+      if (entry.queue.hasUnsaved()) return "This document has unsaved edits. Settle the notice above it first.";
+      return entry.hooks.problem?.() ?? null;
+    }
   } finally {
     clearTimeout(timer);
   }
