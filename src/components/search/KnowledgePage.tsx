@@ -67,7 +67,7 @@ export function KnowledgePage() {
       <div className="mx-auto w-full max-w-3xl px-10 pb-24 pt-12">
         <h1 className="flex items-center gap-2 pb-1 text-[28px] font-extrabold tracking-tight">
           <BookOpen size={24} className="text-accent" /> Knowledge
-          {(answer || found) && (
+          {(answer || results.length > 0) && (
             <span className="ml-auto">
               <ShareMenu key={`${answer?.question}\u0000${found?.question}`} source={{ kind: "knowledge", knowledge: { answer, found } }} />
             </span>

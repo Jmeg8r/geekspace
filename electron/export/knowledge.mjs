@@ -10,10 +10,10 @@ const SENT = z.strictObject({
   found: z
     .strictObject({
       question,
-      results: z.array(z.strictObject({ title: line, section: line.optional(), url: line.optional(), score: z.number(), snippet: z.string().max(10_000) })).min(1).max(100),
+      results: z.array(z.strictObject({ title: line, section: line.optional(), url: line.optional(), score: z.number(), snippet: z.string().max(10_000) })).max(100),
     })
     .nullable(),
-}).refine((sent) => sent.answer !== null || sent.found !== null);
+}).refine((sent) => sent.answer !== null || (sent.found?.results.length ?? 0) > 0);
 
 const heading = (level, content) => ({ type: "heading", props: { level }, content });
 
@@ -26,7 +26,8 @@ function resultBlocks({ title, section, url, score, snippet }) {
 export function knowledgeDocument(value) {
   const { success, data } = SENT.safeParse(value);
   if (!success) throw new Error("Invalid export request");
-  const { answer, found } = data;
+  const { answer } = data;
+  const found = data.found?.results.length ? data.found : null;
   const title = answer?.question ?? found.question;
   const read = answer ? markdownBlocks(answer.text) : { blocks: [], warnings: [] };
   const results = found ? [heading(2, found.question === title ? "Results" : `Results for “${found.question}”`), ...found.results.flatMap(resultBlocks)] : [];

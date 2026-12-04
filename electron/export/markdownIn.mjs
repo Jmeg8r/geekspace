@@ -1,11 +1,16 @@
 // WHAT: reads Markdown text into the same blocks the editor saves (spec R2, R4).
-// WHY the limits: some text takes the parser time that grows with the square of its length, and
-// this runs in Electron main, where a slow file would freeze the whole app.
-import { Lexer } from "marked";
+// WHY the limits: some text takes the parser time that grows with the square of its length, and a
+// small table can grow to millions of cells. This runs in Electron main, so either would stop the app.
+import { Lexer, Tokenizer, getDefaults } from "marked";
 
+const MAX_CHARS = 1_000_000;
+const MAX_BLOCKS = 10_000;
+const MAX_CELLS = 10_000;
 const MAX_INLINE = 20_000;
-const MAX_MS = 10_000;
+const MAX_MS = 5_000;
 const LONG = "A very long stretch of text was exported without its formatting.";
+const TOO_LONG = "This text is too long to convert. Save the original instead.";
+const BIG_TABLE = "This file has too large a table to convert. Save the original instead.";
 const TOO_SLOW = "This file took too long to read. Save the original instead.";
 const TOO_DEEP = "This file is nested too deeply to export. Save the original instead.";
 
@@ -22,14 +27,36 @@ function decode(text) {
 
 function createLexer(now) {
   const deadline = now() + MAX_MS;
+  let cells = 0;
+  let nested = 0;
+  // Short rows are padded to the header's width, so cells are counted before they are made.
+  const tokenizer = new (class extends Tokenizer {
+    table(source) {
+      const found = this.rules.block.table.exec(source);
+      if (found) {
+        const columns = found[1].trim().replace(/^\||\|$/g, "").split("|").length;
+        const rows = 1 + (found[3] ?? "").split("\n").filter(Boolean).length;
+        cells += columns * rows;
+        if (cells > MAX_CELLS) throw new Error(BIG_TABLE);
+      }
+      return super.table(source);
+    }
+  })();
   return new (class extends Lexer {
+    // Called once for each list item and quote, and once for the whole text.
+    blockTokens(source, tokens, last) {
+      nested += 1;
+      if (nested > MAX_BLOCKS) throw new Error(TOO_LONG);
+      return super.blockTokens(source, tokens, last);
+    }
+
     inlineTokens(source, tokens = []) {
       if (now() > deadline) throw new Error(TOO_SLOW);
       if (source.length <= MAX_INLINE) return super.inlineTokens(source, tokens);
       tokens.push({ type: "long", raw: source, text: source });
       return tokens;
     }
-  })();
+  })({ ...getDefaults(), tokenizer });
 }
 
 const plain = (text, styles = {}) => ({ type: "text", text, styles });
@@ -47,8 +74,8 @@ function inline(tokens, styles, warn) {
       case "escape": return [plain(token.text, styles)];
       case "html": return [plain(isBreak(token) ? "\n" : token.raw, styles)];
       case "checkbox": return [];
-      case "link": return [{ type: "link", href: token.href, content: inside(token, {}) }];
-      case "image": return [{ type: "link", href: token.href, content: [plain(decode(token.text) || token.href, styles)] }];
+      case "link": return [{ type: "link", href: decode(token.href), content: inside(token, {}) }];
+      case "image": return [{ type: "link", href: decode(token.href), content: [plain(decode(token.text) || token.href, styles)] }];
       case "text": return token.tokens ? inside(token, {}) : [plain(decode(token.text), styles)];
       case "long": warn(LONG); return [plain(token.text, styles)];
       default: return [plain(token.raw, styles)];
@@ -58,6 +85,7 @@ function inline(tokens, styles, warn) {
 
 /** Markdown as blocks. `now` is passed in by tests. */
 export function markdownBlocks(source, { now = () => performance.now() } = {}) {
+  if (source.length > MAX_CHARS) throw new Error(TOO_LONG);
   let warning;
   const warn = (text) => { warning = text; };
   const words = (token) => inline(token.tokens ?? [plain(token.text ?? token.raw)], {}, warn);
@@ -92,7 +120,7 @@ export function markdownBlocks(source, { now = () => performance.now() } = {}) {
       }
       case "paragraph": {
         const only = token.tokens.length === 1 ? token.tokens[0] : undefined;
-        if (only?.type === "image") return [{ type: "image", props: { url: only.href, name: decode(only.text) } }];
+        if (only?.type === "image") return [{ type: "image", props: { url: decode(only.href), name: decode(only.text) } }];
         return [{ type: "paragraph", content: words(token) }];
       }
       case "html": return token.raw.trim() ? [{ type: "paragraph", content: token.raw.trim() }] : [];

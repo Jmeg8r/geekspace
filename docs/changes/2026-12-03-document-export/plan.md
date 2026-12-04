@@ -93,3 +93,5 @@ Share surfaces; opened Word and PDF files on both systems.
 - The generated notes line is compared with one the backend rebuilds, because the backend wrote it in its own time
   zone. The header shows this computer's time zone.
 - An original is streamed and has no size limit. A Knowledge result exports the snippet on screen, not the article.
+- Uploaded Markdown and Knowledge answers stop at 1,000,000 characters, 10,000 list items or table cells, and 5 seconds of
+  reading: the parser runs in Electron main and a 14 KB table was measured using about 1 GB before this limit.
