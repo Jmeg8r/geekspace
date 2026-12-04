@@ -181,6 +181,14 @@ describe("Word safety", () => {
     w.read("docProps/core.xml");
   });
 
+  it("keeps words the Word library would turn into page numbers", async () => {
+    for (const text of ["CURRENT", "TOTAL_PAGES", "TOTAL_PAGES_IN_SECTION", "SECTION"]) {
+      const w = await word([{ type: "paragraph", content: text }, { type: "codeBlock", content: `a\t${text}` }], [text], text);
+      expect(w.paragraphs.filter((p) => w.textOf(p).includes(text))).toHaveLength(4);
+      expect(w.all(w.document, "w:instrText")).toHaveLength(0);
+    }
+  });
+
   it("keeps a replacement mark that is really in the text", async () => {
     const w = await word([{ type: "paragraph", content: "before \ufffd after" }]);
     expect(w.textOf(w.find("before"))).toBe("before \ufffd after");
