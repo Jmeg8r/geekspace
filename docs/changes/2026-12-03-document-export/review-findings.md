@@ -25,3 +25,20 @@ failed first. Round 6 timed out and was not counted. Round 9 was clean at 5711f8
 | 8 | Markdown lost spaces around code | P3 |
 
 Found while fixing round 5, not by Codex: bold text touching italic text came out garbled.
+
+# Review findings: PR 127 (step 2)
+
+Codex found 7 problems over four rounds. All were fixed before merge, each with a test that
+failed first. Round 4 was clean at 39e328a.
+
+| Round | Problem | Level |
+|---|---|---|
+| 1 | Paragraphs with very many lines crashed | P2 |
+| 1 | Colliding merged cells could lose a cell | P2 |
+| 1 | Lists starting below zero were misnumbered | P3 |
+| 1 | A real U+FFFD mark was removed | P3 |
+| 2 | Words such as CURRENT became page numbers | P2 |
+| 3 | Nested tables could run off the page | P2 |
+| 3 | Warnings from reading the document were dropped | P2 |
+
+Found while fixing round 1, not by Codex: invisible characters typed straight into source files.
