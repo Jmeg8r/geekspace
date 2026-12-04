@@ -37,7 +37,7 @@ describe("Share on the other screens", () => {
 });
 
 describe("the page's export API", () => {
-  it("is exactly three narrow calls", async () => {
+  it("is exactly five narrow calls", async () => {
     type Call = (...args: object[]) => Promise<object>;
     const exposed: Record<string, Record<string, Record<string, Call>>> = {};
     const invoke = vi.fn(async () => ({ ok: true }));
@@ -46,7 +46,7 @@ describe("the page's export API", () => {
       require: () => ({ ipcRenderer: { invoke, on: vi.fn(), removeListener: vi.fn() }, contextBridge: { exposeInMainWorld: (k: string, v: Record<string, Record<string, Call>>) => void (exposed[k] = v) } }),
     });
     const api = exposed.geekspace.exports;
-    expect(Object.keys(api).sort()).toEqual(["reveal", "save", "share"]);
+    expect(Object.keys(api).sort()).toEqual(["onSettle", "reveal", "save", "settled", "share"]);
     await api.save({ kind: "page", id: "p", format: "md", title: "T", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "page", id: "p", format: "md", title: "T" });
     const knowledge = { answer: null, found: null };
@@ -56,6 +56,8 @@ describe("the page's export API", () => {
     expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "day", id: "2026-11-02", format: "md", screens: true });
     await api.reveal({ exportId: "e", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:reveal", { exportId: "e" });
+    await api.settled({ requestId: "r", problem: null, path: "/etc/passwd" });
+    expect(invoke).toHaveBeenLastCalledWith("gs:export:settled", { requestId: "r", problem: null });
     await api.share({ exportId: "e" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:share", { exportId: "e" });
   });

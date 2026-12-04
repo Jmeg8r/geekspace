@@ -29,10 +29,12 @@ function setup() {
     writePdf: async () => ({ data: Buffer.from("%PDF"), warnings: [] }), addImages: async (d) => d, platform: "darwin",
   });
   const frames: object[] = [];
-  const run = createExportTool({ service, folder: () => folder, now: () => NOW }).run;
+  const settle = vi.fn(async (_source: { kind: string; id: string }): Promise<string | null> => null);
+  const tool = createExportTool({ service, folder: () => folder, now: () => NOW, settle });
+  const run = tool.run;
   type ToolArgs = { kind?: string; id?: string; format?: string; fileName?: string | number };
   const call = (args: ToolArgs) => run(args, (frame) => frames.push(frame));
-  return { service, load, chooseFile, call, frames };
+  return { service, load, chooseFile, call, frames, settle, tool };
 }
 const result = (r: { text: string }) => JSON.parse(r.text);
 
@@ -109,6 +111,31 @@ describe("export_document", () => {
   });
 });
 
+describe("unsaved edits", () => {
+  it("are saved first; when they cannot be, nothing is exported and the model is told why", async () => {
+    const { call, load, settle } = setup();
+    settle.mockResolvedValueOnce("Your latest edits could not be saved: Error: backend down");
+    const r = await call({ kind: "page", id: "p1", format: "md" });
+    expect(r).toEqual({ isError: true, text: expect.stringContaining("backend down") });
+    expect(settle).toHaveBeenCalledWith({ kind: "page", id: "p1" });
+    expect(load).not.toHaveBeenCalled();
+    expect(fs.existsSync(folder)).toBe(false);
+  });
+});
+
+describe("the Claude lane's narrower tool", () => {
+  it("exports only pages and rows, and says the Local lane can do meetings and uploads", async () => {
+    const { tool, load } = setup();
+    const narrow = tool.limitedTo(["page", "row"]);
+    expect(narrow.description).toContain("kind is page or row");
+    const r = await narrow.run({ kind: "meeting", id: "m1", format: "md" }, () => {});
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("Local");
+    expect(load).not.toHaveBeenCalled();
+    expect((await narrow.run({ kind: "row", id: "r1", format: "md" }, () => {})).isError).toBe(false);
+  });
+});
+
 describe("file names", () => {
   it("keep the date, time and number when the title is long", () => {
     const name = agentFileName("x".repeat(300), "pdf", NOW, 12);
@@ -156,8 +183,9 @@ describe("both lanes", () => {
 
   it("main gives both lanes the tool, and the panel offers Show in folder", () => {
     const main = fs.readFileSync(path.join(__dirname, "../electron/main.mjs"), "utf8");
-    expect(main).toMatch(/runArchitect\(message, onEvent, \{ extraTools \}\)/);
-    expect(main).toMatch(/runArchitectLocal\(message, onEvent, \{ extraTools \}\)/);
+    expect(main).toMatch(/runArchitect\(message, onEvent, \{ extraTools: \[exports\.agentTool\.limitedTo\(\["page", "row"\]\)\] \}\)/);
+    expect(main).toMatch(/runArchitectLocal\(message, onEvent, \{ extraTools: \[exports\.agentTool\] \}\)/);
+    expect(fs.readFileSync(path.join(__dirname, "../src/App.tsx"), "utf8")).toContain("answerSettleRequests(");
     expect(fs.readFileSync(path.join(__dirname, "../src/components/agent/AgentPanel.tsx"), "utf8")).toContain("revealExport(");
   });
 });
