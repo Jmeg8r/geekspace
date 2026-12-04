@@ -15,6 +15,13 @@ const api = {
     save: ({ kind, id, format, title, knowledge, screens }) => invoke("gs:export:save", { kind, id, format, title, knowledge, screens }),
     reveal: ({ exportId }) => invoke("gs:export:reveal", { exportId }),
     share: ({ exportId }) => invoke("gs:export:share", { exportId }),
+    // Before ARCHITECT exports, main asks the window to save what is on screen.
+    onSettle: (cb) => {
+      const listener = (_event, { requestId, documentIds }) => cb({ requestId, documentIds });
+      ipcRenderer.on("gs:export:settle", listener);
+      return () => ipcRenderer.removeListener("gs:export:settle", listener);
+    },
+    settled: ({ requestId, problem }) => invoke("gs:export:settled", { requestId, problem }),
   },
   agent: {
     status: () => invoke("gs:agent:status"),

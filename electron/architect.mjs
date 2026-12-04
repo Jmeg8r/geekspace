@@ -2,7 +2,7 @@
 // SDK locally in the Electron main process, driving the geekspace-mcp server
 // against the local Convex deployment. Auth comes from the machine's Claude
 // Code credentials (~/.claude/.credentials.json) — no API key, no ClaudeClaw.
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -54,7 +54,9 @@ The auto-scheduling calendar is Geekspace's superpower: a task-source database (
 
 BlockNote content (set_page_content / set_row_content) is a JSON array of partial blocks. Types: heading (props.level 1-3), paragraph, bulletListItem, numberedListItem, checkListItem (props.checked), quote, codeBlock. content is a plain string.
 
-You operate the workspace only — you have no shell or file access and do not modify Geekspace's source code. If James asks for an app-code change, tell him that's a Claude Code task on the repo.`;
+To save a document as a file, call export_document with its kind (page or row; meeting notes are pages) and id, from query_schema or list_rows, and a format: docx, pdf, md, html or txt. Report the filePath it returns. You cannot export a Day record: tell James to use the Share button on the Day record page.
+
+You operate the workspace only — you have no shell or file access other than export_document and do not modify Geekspace's source code. If James asks for an app-code change, tell him that's a Claude Code task on the repo.`;
 
 let sessionId = null;
 
@@ -80,7 +82,22 @@ export function architectAuthOk() {
  * and MCP server on this machine. Measured before this change: 32 built-in tools (Bash,
  * Edit, Write…) and ~30 MCP servers (Gmail, Slack, Drive…) with permissions bypassed.
  */
-export function architectOptions({ resumeId, env = process.env } = {}) {
+export function architectOptions({ resumeId, env = process.env, extraTools = [] } = {}) {
+  // Tools that run here in Electron main (export_document), in a server of their own.
+  const extra = extraTools.length
+    ? {
+        geekspace_export: createSdkMcpServer({
+          name: "geekspace_export",
+          version: "1.0.0",
+          tools: extraTools.map((t) =>
+            tool(t.name, t.description, t.fields, async (args) => {
+              const { text, isError } = await t.run(args);
+              return { content: [{ type: "text", text }], isError };
+            })
+          ),
+        }),
+      }
+    : {};
   return {
     cwd: GEEKSPACE_ROOT,
     systemPrompt: SYSTEM_PROMPT,
@@ -94,8 +111,12 @@ export function architectOptions({ resumeId, env = process.env } = {}) {
         args: [MCP_SERVER],
         env: mcpEnv(env),
       },
+      ...extra,
     },
-    allowedTools: ARCHITECT_TOOLS.map((t) => `mcp__geekspace__${t}`),
+    allowedTools: [
+      ...ARCHITECT_TOOLS.map((t) => `mcp__geekspace__${t}`),
+      ...extraTools.map((t) => `mcp__geekspace_export__${t.name}`),
+    ],
     permissionMode: "dontAsk", // anything not pre-approved above is denied, never prompted
     includePartialMessages: true,
     maxTurns: 24,
@@ -104,11 +125,12 @@ export function architectOptions({ resumeId, env = process.env } = {}) {
 }
 
 /**
- * Run one ARCHITECT turn. `onEvent` receives {type:"token"|"tool"|"error", text}
- * frames as the agent streams. Resolves when the turn completes.
+ * Run one ARCHITECT turn. `onEvent` receives {type:"token"|"tool"|"error", text} frames as the
+ * agent streams, and {type:"export"} when a tool made a file. Resolves when the turn completes.
  */
-export async function runArchitect(message, onEvent) {
-  const stream = query({ prompt: message, options: architectOptions({ resumeId: sessionId }) });
+export async function runArchitect(message, onEvent, { extraTools = [] } = {}) {
+  const forThisTurn = extraTools.map((t) => ({ ...t, run: (args) => t.run(args, onEvent) }));
+  const stream = query({ prompt: message, options: architectOptions({ resumeId: sessionId, extraTools: forThisTurn }) });
 
   for await (const msg of stream) {
     if (msg.session_id) sessionId = msg.session_id;
@@ -123,7 +145,7 @@ export async function runArchitect(message, onEvent) {
       // Surface tool calls inline (text already streamed via stream_event).
       for (const block of msg.message?.content ?? []) {
         if (block.type === "tool_use") {
-          const label = String(block.name).replace("mcp__geekspace__", "");
+          const label = String(block.name).replace(/^mcp__geekspace(_export)?__/, "");
           onEvent({ type: "tool", text: label });
         }
       }

@@ -5,10 +5,13 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { IMAGE_BY_NAME, documentFromBlockNote } from "./model.mjs";
-import { EXPORT_FORMATS, exportFileName, originalFileName } from "./names.mjs";
+import { EXPORT_FORMATS, agentFileName, exportFileName, originalFileName } from "./names.mjs";
 
 const KINDS = ["page", "row", "meeting", "doc", "day"];
 const ORIGINAL = "original";
+// ARCHITECT may not export a Day record or a Knowledge answer (spec R7).
+const AGENT_KINDS = ["page", "row", "meeting", "doc"];
+const MAX_NUMBERED = 100;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[a-z0-9]{1,64}$/i;
 const MAX_TITLE = 1000;
@@ -75,9 +78,11 @@ export function createExportService({ load, original, chooseFile, showInFolder, 
     }
   }
 
+  const temporaryIn = (folder) => path.join(folder, `.geekspace-${randomUUID()}.tmp`);
+
   /** A finished file appears all at once, or not at all. */
   async function write(target, data, mayReplace) {
-    const temporary = path.join(path.dirname(target), `.geekspace-${randomUUID()}.tmp`);
+    const temporary = temporaryIn(path.dirname(target));
     try {
       await fs.promises.writeFile(temporary, data, { mode: 0o600, flag: "wx" });
       if (mayReplace) await rename(temporary, target);
@@ -116,7 +121,40 @@ export function createExportService({ load, original, chooseFile, showInFolder, 
     return { name, extension: path.extname(name).slice(1).toLowerCase(), make: async () => ({ data: await file.open(), warnings: [] }) };
   }
 
+  /**
+   * For ARCHITECT (spec R7): no dialog. The file goes in `folder` under a new name, and a file
+   * already there is never replaced: the next free number is used instead.
+   */
+  async function exportToFolder(request, { folder, now }) {
+    const { kind, id, format, fileName } = request;
+    if (!AGENT_KINDS.includes(kind) || !EXPORT_FORMATS.includes(format)) throw new Error("Invalid export request");
+    if (fileName !== undefined && (typeof fileName !== "string" || fileName.length > MAX_TITLE)) throw new Error("Invalid export request");
+    const { kind: checkedKind, id: checkedId } = checked({ kind, id, format });
+    const stored = await load({ kind: checkedKind, id: checkedId });
+    const doc = documentFromBlockNote(stored);
+    const { data, warnings } = await convert[format](doc);
+    await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 });
+    const temporary = temporaryIn(folder);
+    try {
+      await fs.promises.writeFile(temporary, data, { mode: 0o600, flag: "wx" });
+      for (let n = 1; n <= MAX_NUMBERED; n += 1) {
+        const target = path.join(folder, agentFileName(fileName ?? doc.title, format, now(), n));
+        try {
+          await placeNew(temporary, target);
+        } catch (err) {
+          if (err?.code === "EEXIST") continue;
+          throw err;
+        }
+        return { filePath: target, format, warnings, exportId: remember(target) };
+      }
+      throw new Error(`There are already ${MAX_NUMBERED} exports with this name this minute.`);
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
+    }
+  }
+
   return {
+    exportToFolder,
     async exportDocument(request) {
       const asked = checked(request);
       const { name, extension, make } = asked.format === ORIGINAL ? await copyOf(asked) : await conversionOf(asked);

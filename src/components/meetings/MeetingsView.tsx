@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { format } from "date-fns";
 import {
@@ -16,7 +16,7 @@ import {
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { useUI } from "../../state/ui";
-import { cn, debounce, isElectron, isMacLike, tzOffsetMin } from "../../lib/utils";
+import { cn, isElectron, isMacLike, tzOffsetMin } from "../../lib/utils";
 import { fmtDuration } from "../../lib/dates";
 import { listMicrophones, recorder, resolveMicChoice, type MicDevice } from "../../lib/recorder";
 import { discardHeldAudio, pendingAudio, retrySave } from "../../lib/meetingPipeline";
@@ -27,6 +27,9 @@ import {
   type MeetingToolStatus,
 } from "../../lib/meetingsBridge";
 import { Modal } from "../common/Modal";
+import { trackTitleSaves } from "../../lib/titleSaves";
+
+const TITLE_PAUSE_MS = 400;
 import { ShareMenu } from "../common/ShareMenu";
 
 const MEETING_TYPES: Array<{ id: string; label: string }> = [
@@ -390,9 +393,14 @@ function MeetingDetail({ meetingId, onBack }: { meetingId: Id<"meetings">; onBac
   const unsavedHere = useSyncExternalStore(pendingAudio.subscribe, () => pendingAudio.has(meetingId));
   const savingHere = useSyncExternalStore(pendingAudio.subscribe, () => pendingAudio.saving(meetingId));
   const [title, setTitle] = useState<string | null>(null);
-  const [saveTitle] = useState(() =>
-    debounce((id: Id<"meetings">, value: string) => void rename({ meetingId: id, title: value }), 400)
-  );
+  // Tracked, so an export saves a rename first (docs/changes/2026-12-03-document-export). Made in an
+  // effect, not at render: React's development double-mount would otherwise detach it.
+  const saveTitle = useRef<ReturnType<typeof trackTitleSaves> | null>(null);
+  useEffect(() => {
+    const s = trackTitleSaves(meetingId, async (value) => void (await rename({ meetingId, title: value })), TITLE_PAUSE_MS);
+    saveTitle.current = s;
+    return () => s.detach();
+  }, [meetingId, rename]);
 
   if (meeting === undefined) {
     return <div className="flex h-full items-center justify-center text-ink-3">Loading…</div>;
@@ -424,13 +432,13 @@ function MeetingDetail({ meetingId, onBack }: { meetingId: Id<"meetings">; onBac
             value={title ?? meeting.title}
             onChange={(e) => {
               setTitle(e.target.value);
-              saveTitle(meetingId, e.target.value);
+              saveTitle.current?.set(e.target.value);
             }}
             className="w-full flex-1 bg-transparent text-[26px] font-extrabold tracking-tight outline-none"
           />
           <ShareMenu
             source={{ kind: "meeting", id: meetingId }}
-            settle={meeting.pageId}
+            settle={[meetingId, ...(meeting.pageId ? [meeting.pageId] : [])]}
             title={() => title ?? meeting.title}
           />
           <button

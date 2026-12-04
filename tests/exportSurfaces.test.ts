@@ -18,8 +18,14 @@ describe("Share", () => {
 });
 
 describe("Share on the other screens", () => {
-  it("is on meetings, and settles the notes page being edited", () => {
-    expect(read("src/components/meetings/MeetingsView.tsx")).toMatch(/<ShareMenu\s+source=\{\{ kind: "meeting", id: meetingId \}\}\s+settle=\{meeting\.pageId\}/);
+  // A rename of either renames both, so Share saves the meeting and its notes page first (Codex review of PR 132, round 11).
+  it("is on meetings, and saves the meeting and its notes page first", () => {
+    expect(read("src/components/meetings/MeetingsView.tsx")).toMatch(/<ShareMenu\s+source=\{\{ kind: "meeting", id: meetingId \}\}\s+settle=\{\[meetingId, \.\.\.\(meeting\.pageId \? \[meeting\.pageId\] : \[\]\)\]\}/);
+  });
+  it("on a meeting's notes page, saves the meeting first too", () => {
+    const page = read("src/components/page/PageView.tsx");
+    expect(page).toContain("useQuery(api.meetings.getByPage, { pageId: page._id })");
+    expect(page).toContain("settle={[page._id, ...(meeting ? [meeting.meetingId] : [])]}");
   });
   it("is on uploads, with the formats that fit the file", () => {
     expect(read("src/components/docs/DocViewer.tsx")).toContain('<ShareMenu source={{ kind: "doc", id: doc._id }} formats={uploadFormats(doc.name, doc.mime)}');
@@ -36,8 +42,24 @@ describe("Share on the other screens", () => {
   });
 });
 
+describe("title edits", () => {
+  it("are tracked on pages and rows, so an export can save them first", () => {
+    expect(read("src/components/page/PageView.tsx")).toContain("trackTitleSaves(");
+    expect(read("src/components/database/RowPeek.tsx")).toContain("trackTitleSaves(");
+    expect(read("src/components/database/cells.tsx")).toContain("trackTitleSaves(");
+    expect(read("src/components/meetings/MeetingsView.tsx")).toContain("trackTitleSaves(");
+  });
+});
+
+describe("ARCHITECT's panel", () => {
+  it("keeps listening while it is closed, so a reply or a saved file is not lost", () => {
+    const panel = read("src/components/agent/AgentPanel.tsx");
+    expect(panel).toMatch(/return onAgentEvent\(\(e\) => \{[\s\S]*?\n {2}\}, \[\]\);/);
+  });
+});
+
 describe("the page's export API", () => {
-  it("is exactly three narrow calls", async () => {
+  it("is exactly five narrow calls", async () => {
     type Call = (...args: object[]) => Promise<object>;
     const exposed: Record<string, Record<string, Record<string, Call>>> = {};
     const invoke = vi.fn(async () => ({ ok: true }));
@@ -46,7 +68,7 @@ describe("the page's export API", () => {
       require: () => ({ ipcRenderer: { invoke, on: vi.fn(), removeListener: vi.fn() }, contextBridge: { exposeInMainWorld: (k: string, v: Record<string, Record<string, Call>>) => void (exposed[k] = v) } }),
     });
     const api = exposed.geekspace.exports;
-    expect(Object.keys(api).sort()).toEqual(["reveal", "save", "share"]);
+    expect(Object.keys(api).sort()).toEqual(["onSettle", "reveal", "save", "settled", "share"]);
     await api.save({ kind: "page", id: "p", format: "md", title: "T", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "page", id: "p", format: "md", title: "T" });
     const knowledge = { answer: null, found: null };
@@ -56,6 +78,8 @@ describe("the page's export API", () => {
     expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "day", id: "2026-11-02", format: "md", screens: true });
     await api.reveal({ exportId: "e", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:reveal", { exportId: "e" });
+    await api.settled({ requestId: "r", problem: null, path: "/etc/passwd" });
+    expect(invoke).toHaveBeenLastCalledWith("gs:export:settled", { requestId: "r", problem: null });
     await api.share({ exportId: "e" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:share", { exportId: "e" });
   });

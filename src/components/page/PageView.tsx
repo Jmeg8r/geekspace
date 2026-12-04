@@ -4,9 +4,12 @@ import { Check, MoreHorizontal, Plus, Star, Trash2, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { fallbackNav, useUI } from "../../state/ui";
-import { cn, debounce } from "../../lib/utils";
+import { cn } from "../../lib/utils";
 import { hashColor } from "../../lib/optionColors";
 import { ShareMenu } from "../common/ShareMenu";
+import { trackTitleSaves } from "../../lib/titleSaves";
+
+const TITLE_PAUSE_MS = 400;
 import { Popover } from "../common/Popover";
 import { MenuItem, MenuList } from "../common/Menu";
 import { Chip } from "../common/bits";
@@ -66,6 +69,8 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
   const update = useMutation(api.pages.update);
   const toggleFavorite = useMutation(api.pages.toggleFavorite);
   const trash = useMutation(api.pages.trash);
+  // A meeting's rename renames this page too, so Share saves the meeting first as well.
+  const meeting = useQuery(api.meetings.getByPage, { pageId: page._id });
   const navigate = useUI((s) => s.navigate);
 
   const [title, setTitle] = useState(page.title);
@@ -77,15 +82,13 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
     }
   }, [page._id, page.title]);
 
-  const saveTitle = useRef(
-    debounce((pageId: Id<"pages">, value: string) => {
-      void update({ pageId, title: value });
-    }, 400)
-  );
+  // Made in an effect, not at render: React's development double-mount would otherwise detach it.
+  const saveTitle = useRef<ReturnType<typeof trackTitleSaves> | null>(null);
   useEffect(() => {
-    const saver = saveTitle.current;
-    return () => saver.flush();
-  }, []);
+    const saver = trackTitleSaves(page._id, async (value) => void (await update({ pageId: page._id, title: value })), TITLE_PAUSE_MS);
+    saveTitle.current = saver;
+    return () => saver.detach();
+  }, [page._id, update]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-14 pb-2 pt-10">
@@ -102,7 +105,10 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
           <Star size={16} fill={page.favorite ? "currentColor" : "none"} />
         </button>
         {page.kind === "doc" && (
-          <ShareMenu source={{ kind: "page", id: page._id }} title={() => title} />
+          <ShareMenu source={{ kind: "page", id: page._id }}
+            settle={[page._id, ...(meeting ? [meeting.meetingId] : [])]}
+            title={() => title}
+          />
         )}
         <Popover
           placement="bottom-end"
@@ -154,7 +160,7 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
         placeholder="Untitled"
         onChange={(e) => {
           setTitle(e.target.value);
-          saveTitle.current(page._id, e.target.value);
+          saveTitle.current?.set(e.target.value);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();

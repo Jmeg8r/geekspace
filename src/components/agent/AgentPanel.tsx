@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Cpu, Loader2, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { Bot, Cpu, FolderOpen, Loader2, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { revealExport } from "../../lib/exportBridge";
 import { useUI } from "../../state/ui";
 import { cn } from "../../lib/utils";
 import {
@@ -15,6 +16,7 @@ import {
 interface Msg {
   role: "user" | "assistant";
   text: string;
+  exports?: { exportId: string; fileName: string }[];
 }
 
 // WHAT: Chat panel for ARCHITECT — the embedded agent that designs, creates,
@@ -48,9 +50,18 @@ export function AgentPanel() {
     });
   }, [open]);
 
+  // Listens while mounted, closed or not: a turn keeps running after the panel closes.
   useEffect(() => {
-    if (!open) return;
     return onAgentEvent((e) => {
+      if (e.type === "export") {
+        const made = { exportId: e.exportId, fileName: e.fileName };
+        setMessages((m) => {
+          const last = m[m.length - 1];
+          if (last?.role === "assistant") return [...m.slice(0, -1), { ...last, exports: [...(last.exports ?? []), made] }];
+          return [...m, { role: "assistant", text: "", exports: [made] }];
+        });
+        return;
+      }
       const chunk =
         e.type === "token"
           ? e.text
@@ -69,7 +80,7 @@ export function AgentPanel() {
         });
       }
     });
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -215,11 +226,12 @@ export function AgentPanel() {
                   : "border border-border bg-raised"
               )}
             >
-              {m.text || (streaming && i === messages.length - 1 ? (
+              {m.text || (streaming && i === messages.length - 1 && !m.exports ? (
                 <Loader2 size={14} className="animate-spin text-ink-3" />
               ) : (
                 ""
               ))}
+              {m.exports?.map((made) => <ShowInFolder key={made.exportId} {...made} />)}
             </div>
           </div>
         ))}
@@ -267,5 +279,25 @@ export function AgentPanel() {
         </p>
       </footer>
     </aside>
+  );
+}
+
+/** A file ARCHITECT saved: its name, and a button that opens its folder. */
+function ShowInFolder({ exportId, fileName }: { exportId: string; fileName: string }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="mt-2 flex flex-col gap-1 rounded-lg border border-border bg-surface px-2 py-1.5 text-[12px]">
+      <span className="[overflow-wrap:anywhere]">Saved {fileName}</span>
+      <button
+        onClick={async () => {
+          const result = await revealExport(exportId);
+          setError(result.ok ? null : result.error);
+        }}
+        className="flex items-center gap-1 self-start rounded-md border border-border px-2 py-0.5 text-ink-2 hover:bg-hov hover:text-ink"
+      >
+        <FolderOpen size={12} /> Show in folder
+      </button>
+      {error && <span role="alert" className="text-[var(--pal-red)]">{error}</span>}
+    </div>
   );
 }

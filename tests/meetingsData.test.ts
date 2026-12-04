@@ -114,7 +114,7 @@ describe("meetings.getByPage", () => {
     const pageId = (await t.run((ctx) => ctx.db.get(id)))!.pageId!;
     const found = await t.query(api.meetings.getByPage, { pageId });
     const first = JSON.parse((await t.run((ctx) => ctx.db.get(pageId)))!.content!)[0];
-    expect(found).toEqual({ startedAt: 1_000, durationSec: 3167, modelUsed: "gemma3:12b", recordedLine: first.content });
+    expect(found).toEqual({ meetingId: id, startedAt: 1_000, durationSec: 3167, modelUsed: "gemma3:12b", recordedLine: first.content });
   });
   it("is null for any other page", async () => {
     const t = convexTest(schema, modules);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FileDown, FolderOpen, Loader2, Share, Share2 } from "lucide-react";
-import { settleDocument } from "../../lib/documentSaves";
+import { settleDocuments } from "../../lib/documentSaves";
 import {
   FORMATS,
   exportAvailable,
@@ -15,13 +15,13 @@ import { MenuItem, MenuLabel, MenuList, MenuSeparator } from "./Menu";
 import { Popover } from "./Popover";
 
 // WHAT: the Share button: pick a format, save the file, then open or share it.
-// `title` reads the title on screen, which can be newer than the saved one. `settle` is the document
-// to save first, when it is not the source itself (a meeting's notes page).
+// `title` reads the title on screen, which can be newer than the saved one. `settle` lists the
+// documents to save first, when they are not just the source (a meeting and its notes page).
 
 type Saved = { exportId: string; fileName: string; warnings: string[]; canShare: boolean };
 type State = { kind: "ready" } | { kind: "working" } | { kind: "saved"; saved: Saved } | { kind: "failed"; message: string };
 
-type ShareMenuProps = { source: ExportSource; title?: () => string; settle?: string; formats?: FormatChoice[] };
+type ShareMenuProps = { source: ExportSource; title?: () => string; settle?: string[]; formats?: FormatChoice[] };
 
 const KEPT = "Geekspace deletes recordings and screenshots after 30 days. It never deletes this copy.";
 
@@ -35,7 +35,7 @@ export function ShareMenu({ source, title, settle, formats = FORMATS }: ShareMen
   async function save(format: ExportFormat) {
     setState({ kind: "working" });
     try {
-      const problem = await settleDocument(settle ?? (source.kind === "knowledge" ? "" : source.id));
+      const problem = await settleDocuments(settle ?? (source.kind === "knowledge" ? [] : [source.id]));
       if (problem) return fail(problem);
       const result = await saveExport({ ...source, format, title: title?.(), ...(isDay && { screens }) });
       if (!result.ok) return fail(result.error);

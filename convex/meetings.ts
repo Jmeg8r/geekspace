@@ -81,7 +81,7 @@ export const getByPage = query({
     const meeting = await ctx.db.query("meetings").withIndex("by_pageId", (q) => q.eq("pageId", args.pageId)).first();
     if (!meeting) return null;
     const { startedAt, durationSec, modelUsed } = meeting;
-    return { startedAt, durationSec, modelUsed, recordedLine: recordedLine(meeting) };
+    return { meetingId: meeting._id, startedAt, durationSec, modelUsed, recordedLine: recordedLine(meeting) };
   },
 });
 

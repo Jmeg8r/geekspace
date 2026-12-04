@@ -1,18 +1,22 @@
 // WHAT: connects Share to Electron: its three channels, the Save dialog and the share sheet.
 // `handle` is main.mjs's checked handler, which refuses any caller but the app's own page.
-import { BrowserWindow, ShareMenu, dialog, session, shell } from "electron";
+import path from "node:path";
+import { BrowserWindow, ShareMenu, app, dialog, session, shell } from "electron";
 import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { createImageDecoder } from "./imageDecoder.mjs";
 import { createImageLoader } from "./images.mjs";
 import { isLocalStorageUrl } from "../desktopSafety.mjs";
+import { createExportTool } from "./agentTool.mjs";
+import { createSettleBridge, documentsToSettle } from "./settle.mjs";
 import { createExportService } from "./service.mjs";
 import { createLoader } from "./sources.mjs";
 import { createPdfWriter } from "./writers/pdf.mjs";
 
+const SETTLE_MS = 12_000;
 const FORMAT_NAMES = { docx: "Word document", pdf: "PDF", md: "Markdown", html: "Web page", txt: "Plain text" };
 
-/** `appWindow()` is the window to attach dialogs to. Returns what main.mjs needs to know. */
+/** `appWindow()` is the window to attach dialogs to. Returns ARCHITECT's export tool and which windows are export windows. */
 export function registerExportIpc({ handle, convexUrl, appWindow }) {
   const pdf = createPdfWriter({ BrowserWindow, session });
   const decoder = createImageDecoder({ BrowserWindow, session });
@@ -47,5 +51,18 @@ export function registerExportIpc({ handle, convexUrl, appWindow }) {
   handle("gs:export:save", (args) => service.exportDocument(args));
   handle("gs:export:reveal", (args) => service.reveal(args));
   handle("gs:export:share", (args) => service.share(args));
-  return { isExportWindow: (window) => pdf.isPdfWindow(window) || decoder.isDecoderWindow(window) };
+  // ARCHITECT saves the window's edits first (spec R5). settleDocument waits up to 10 s; this a little longer.
+  const bridge = createSettleBridge({
+    send: (request) => {
+      const window = appWindow();
+      if (!window) throw new Error("No app window");
+      window.webContents.send("gs:export:settle", request);
+    },
+    timeoutMs: SETTLE_MS,
+  });
+  handle("gs:export:settled", (reply) => bridge.answer(reply ?? {}));
+  const settle = async (source) => bridge.request(await documentsToSettle(source, query));
+  // ARCHITECT's files go here, never anywhere it names (spec R7).
+  const agentTool = createExportTool({ service, folder: () => path.join(app.getPath("userData"), "exports"), now: () => new Date(), settle });
+  return { agentTool, isExportWindow: (window) => pdf.isPdfWindow(window) || decoder.isDecoderWindow(window) };
 }

@@ -18,6 +18,9 @@ import { chipClass, nextOptionColor } from "../../lib/optionColors";
 import { cn, debounce, tzOffsetMin } from "../../lib/utils";
 import { Popover } from "../common/Popover";
 import { DatePicker } from "../common/DatePicker";
+import { trackTitleSaves } from "../../lib/titleSaves";
+
+const TEXT_PAUSE_MS = 350;
 import { Chip, ProgressBar } from "../common/bits";
 
 // WHAT: Inline editors for every property type. Used by table cells ("cell")
@@ -81,12 +84,22 @@ function TextCell({ def, row, variant }: CellProps) {
   const saver = useRef(
     debounce((rowId: Id<"rows">, propId: string, v: string) => {
       void update({ rowId, propId, value: v, tzOffsetMin: tzOffsetMin() });
-    }, 350)
+    }, TEXT_PAUSE_MS)
   );
   useEffect(() => {
     const s = saver.current;
     return () => s.flush();
   }, []);
+  // A title's saves are tracked, so an export can save them first (docs/changes/2026-12-03-document-export).
+  const titleSaver = useRef<ReturnType<typeof trackTitleSaves> | null>(null);
+  const isTitle = def.type === "title";
+  useEffect(() => {
+    if (!isTitle) return;
+    const rowId = row._id;
+    const s = trackTitleSaves(rowId, async (v) => void (await update({ rowId, propId: "title", value: v, tzOffsetMin: tzOffsetMin() })), TEXT_PAUSE_MS);
+    titleSaver.current = s;
+    return () => s.detach();
+  }, [isTitle, row._id, update]);
 
   return (
     <input
@@ -94,10 +107,12 @@ function TextCell({ def, row, variant }: CellProps) {
       placeholder={def.type === "title" ? "Untitled" : ""}
       onChange={(e) => {
         setDraft(e.target.value);
-        saver.current(row._id, def.id, e.target.value);
+        if (titleSaver.current) titleSaver.current.set(e.target.value);
+        else saver.current(row._id, def.id, e.target.value);
       }}
       onBlur={() => {
         saver.current.flush();
+        titleSaver.current?.flush();
         clearDraft();
       }}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}

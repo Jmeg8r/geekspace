@@ -17,10 +17,10 @@ export interface AgentStatus {
 }
 
 /** Frames both lanes send (electron/agentShared.mjs errorFrame is the error shape). */
-export interface AgentEvent {
-  type: "token" | "tool" | "error";
-  text: string;
-}
+export type AgentEvent =
+  | { type: "token" | "tool" | "error"; text: string }
+  /** ARCHITECT made a file (export_document); the id opens its folder, the path never leaves main. */
+  | { type: "export"; exportId: string; fileName: string };
 
 type IpcResult<T> = { ok: true; data: T } | { ok: false; error: string };
 

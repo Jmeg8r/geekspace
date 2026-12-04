@@ -23,6 +23,7 @@ import { RowPeek } from "./components/database/RowPeek";
 import { ViewLoading } from "./components/common/ViewLoading";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { ViewError } from "./components/common/ViewError";
+import { answerSettleRequests, settleBridge } from "./lib/exportSettle";
 import { preloadEditor } from "./lib/lazyEditor";
 
 // WHY lazy: only Home and the sidebar are needed to draw the first screen. Every other
@@ -64,6 +65,12 @@ export default function App() {
   // lane live in component state and must survive closing (the backend keeps its context).
   const [agentMounted, setAgentMounted] = useState(agentPanelOpen);
   if (agentPanelOpen && !agentMounted) setAgentMounted(true);
+
+  // ARCHITECT's exports ask this window to save what is on screen first.
+  useEffect(() => {
+    const bridge = settleBridge();
+    return bridge ? answerSettleRequests(bridge) : undefined;
+  }, []);
 
   useEffect(() => {
     const idle = window.requestIdleCallback;

@@ -103,3 +103,37 @@ Share surfaces; opened Word and PDF files on both systems.
 - The page sends a date and the tick; main works out the day's window. Unticked screenshot text is never read. The
   notice and the tick are in the Share menu, before the Save dialog, so Windows shows them too. The tick clears when the menu closes.
 - A day stops at 10,000 rows or 25 MB of text. Drafts and the assistant's actions are not exported: R9 names the summary and transcripts.
+- Step 7: export_document runs in Electron main. The local lane lists it after the MCP tools; the Claude lane gets
+  it from an in-process server named geekspace_export, approved by that one name. mcp/index.mjs is unchanged.
+- Names are "<title>-YYYY-MM-DD-HHmm.<format>", then -2, -3 up to 100. fileName is only a title; any path in it is
+  removed. The model gets the path and warnings; the panel gets an export id for Show in folder.
+- Proof run: qwen3-coder:30b exported a stand-in page in 5 seconds and refused a Day record. The Claude lane could not
+  run: no Claude Code login on this Mac ("Not logged in"). Its options are covered by tests only.
+- Codex round 1 on step 7: before ARCHITECT exports, main asks the app window to save that document (a meeting: its
+  notes page) and waits up to 12 seconds. A failed save, an open conflict, no window or no answer stops the export.
+- The Claude lane exports pages and rows only; it cannot look up meetings or uploads, and widening its allowlist
+  would send transcripts and screen text to Anthropic. That stays James's choice.
+- Re-run with qwen3-coder:30b: saved edits then exported; a failed save left no file and the model said why.
+- Codex round 2 on step 7: titles save through their own mutation, so they get a tracker that settles with the
+  document (send what waits, wait, retry a failure once). The agent panel listens while closed, so a reply or a
+  saved file is not lost when it is closed mid-turn.
+- Codex round 3 on step 7: one title tracker per document for the life of the window (like the editor queues), so a
+  title still saving or failed is not forgotten when its page is left; a newer title is never traded for an older
+  failed one; title and text share the 10-second limit.
+- Codex round 4 on step 7: settling repeats until title and text are both quiet. Meeting renames and title cells in
+  database tables are tracked too, and a meeting export settles the meeting and its notes page. Continued past
+  round 4 because each fix is small and clear (stop rule 6). A meeting renamed just before leaving its page was
+  never saved before; it now is.
+- Codex round 5 on step 7, design change (stop rule 6): an export settles one list of documents under one time
+  limit and repeats until all are quiet. A notes page brings its meeting into the list, and a meeting its notes page.
+- Codex round 6 on step 7, design change: a failed title is reported and never sent again on its own, because a
+  meeting rename also renames its notes page and a retry could overwrite a newer title. Typing it again sends it.
+- Codex round 7 on step 7: the no-resend rule lives in the one function that sends titles, so a timer already set
+  cannot resend a failed title.
+- Codex round 8 on step 7 (James chose to fix it in this PR): a meeting's title saves share its notes page's queue,
+  so titles land in the order typed. Typing again merges with its own waiting save, never one on its way.
+- Codex round 9 on step 7 (James chose to fix it here): a failed title is kept until typed again, and a meeting
+  that gains a notes page moves its waiting titles to the front of that queue, after any save still on its way.
+- Codex round 10 on step 7, design change (James chose it): one title queue for the whole window. Titles save in the
+  order typed across every document, nothing moves between queues, and a failure is recorded for its document and
+  never resent. A stuck title save holds the rest; the 10-second settle limit then says the backend has not answered.

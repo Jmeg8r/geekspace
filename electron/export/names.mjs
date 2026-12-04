@@ -41,6 +41,16 @@ export function exportFileName(title, format) {
   return fit(base, `.${format}`);
 }
 
+const two = (n) => String(n).padStart(2, "0");
+
+/** ARCHITECT's name for a file: "<title>-YYYY-MM-DD-HHmm[-n].<format>". The date, time and number always fit. */
+export function agentFileName(title, format, when, n) {
+  if (!EXPORT_FORMATS.includes(format)) throw new Error(`Unknown export format: ${format}`);
+  const stamp = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}-${two(when.getHours())}${two(when.getMinutes())}`;
+  const base = exportFileName(title, format).slice(0, -(format.length + 1));
+  return fit(base === "Untitled" && !clean(title) ? "Untitled" : base, `-${stamp}${n > 1 ? `-${n}` : ""}.${format}`);
+}
+
 /** An upload's own name, made safe the same way. Its extension is kept as it is. */
 export function originalFileName(name) {
   const base = clean(name);
