@@ -7,8 +7,9 @@ import path from "node:path";
 import { IMAGE_BY_NAME, documentFromBlockNote } from "./model.mjs";
 import { EXPORT_FORMATS, exportFileName, originalFileName } from "./names.mjs";
 
-const KINDS = ["page", "row", "meeting", "doc"];
+const KINDS = ["page", "row", "meeting", "doc", "day"];
 const ORIGINAL = "original";
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[a-z0-9]{1,64}$/i;
 const MAX_TITLE = 1000;
 const MAX_REMEMBERED = 100;
@@ -17,12 +18,15 @@ const NO_PICTURES = "Pictures are not included in Markdown or text files.";
 
 const hasImage = (blocks) => blocks.some((b) => b.type === "image" || hasImage(b.children));
 
-function checked({ kind, id, format, title, knowledge }) {
+/** `screens` is only for a day: whether the text read from screenshots is included. */
+function checked({ kind, id, format, title, knowledge, screens }) {
   const titleOk = title === undefined || (typeof title === "string" && title.length <= MAX_TITLE);
-  const sourceOk = kind === "knowledge" ? id === undefined : KINDS.includes(kind) && typeof id === "string" && ID.test(id);
+  const shape = kind === "day" ? DAY : ID;
+  const sourceOk = kind === "knowledge" ? id === undefined : KINDS.includes(kind) && typeof id === "string" && shape.test(id);
+  const screensOk = screens === undefined || (kind === "day" && typeof screens === "boolean");
   const formatOk = EXPORT_FORMATS.includes(format) || (kind === "doc" && format === ORIGINAL);
-  if (!sourceOk || !formatOk || !titleOk) throw new Error("Invalid export request");
-  return { kind, id, format, title, knowledge };
+  if (!sourceOk || !formatOk || !titleOk || !screensOk) throw new Error("Invalid export request");
+  return { kind, id, format, title, knowledge, screens };
 }
 
 /** Text formats name each picture instead; one warning says so. */
@@ -99,8 +103,8 @@ export function createExportService({ load, original, chooseFile, showInFolder, 
     return file;
   }
 
-  async function conversionOf({ kind, id, format, title, knowledge }) {
-    const stored = kind === "knowledge" ? await (await import("./knowledge.mjs")).knowledgeDocument(knowledge) : await load({ kind, id });
+  async function conversionOf({ kind, id, format, title, knowledge, screens }) {
+    const stored = kind === "knowledge" ? await (await import("./knowledge.mjs")).knowledgeDocument(knowledge) : await load({ kind, id, screens });
     const doc = documentFromBlockNote({ ...stored, title: title ?? stored.title });
     return { name: exportFileName(doc.title, format), extension: format, make: () => convert[format](doc) };
   }

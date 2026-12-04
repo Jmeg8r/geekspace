@@ -23,8 +23,13 @@ type State = { kind: "ready" } | { kind: "working" } | { kind: "saved"; saved: S
 
 type ShareMenuProps = { source: ExportSource; title?: () => string; settle?: string; formats?: FormatChoice[] };
 
+const KEPT = "Geekspace deletes recordings and screenshots after 30 days. It never deletes this copy.";
+
 export function ShareMenu({ source, title, settle, formats = FORMATS }: ShareMenuProps) {
   const [state, setState] = useState<State>({ kind: "ready" });
+  // For a day: off each time the menu opens, so screenshot text is never included by accident.
+  const [screens, setScreens] = useState(false);
+  const isDay = source.kind === "day";
   const fail = (message: string) => setState({ kind: "failed", message });
 
   async function save(format: ExportFormat) {
@@ -32,7 +37,7 @@ export function ShareMenu({ source, title, settle, formats = FORMATS }: ShareMen
     try {
       const problem = await settleDocument(settle ?? (source.kind === "knowledge" ? "" : source.id));
       if (problem) return fail(problem);
-      const result = await saveExport({ ...source, format, title: title?.() });
+      const result = await saveExport({ ...source, format, title: title?.(), ...(isDay && { screens }) });
       if (!result.ok) return fail(result.error);
       setState(result.data.status === "saved" ? { kind: "saved", saved: result.data } : { kind: "ready" });
     } catch (error) {
@@ -56,6 +61,7 @@ export function ShareMenu({ source, title, settle, formats = FORMATS }: ShareMen
   return (
     <Popover
       placement="bottom-end"
+      onOpenChange={(open) => !open && setScreens(false)}
       trigger={(props) => (
         <button {...props} title="Share" aria-label="Share" className="rounded-md p-1.5 text-ink-3 hover:bg-hov">
           {state.kind === "working" ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
@@ -76,6 +82,16 @@ export function ShareMenu({ source, title, settle, formats = FORMATS }: ShareMen
               {state.saved.canShare && (
                 <MenuItem icon={Share} label="Share…" onClick={() => void act(shareExport, state.saved.exportId)} />
               )}
+              <MenuSeparator />
+            </>
+          )}
+          {isDay && (
+            <>
+              <Note>{KEPT}</Note>
+              <label className="flex items-center gap-2 px-2 py-1 text-[13px]">
+                <input type="checkbox" checked={screens} onChange={(e) => setScreens(e.target.checked)} />
+                Include text read from screenshots
+              </label>
               <MenuSeparator />
             </>
           )}

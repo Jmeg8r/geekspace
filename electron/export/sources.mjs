@@ -1,4 +1,5 @@
 // WHAT: reads one stored document from Convex by its kind and id (spec R2, R3, Design: Loading).
+import { dayDocument } from "./dayRecord.mjs";
 import { uploadKind } from "./docKinds.mjs";
 import { meetingBlocks, meetingHeader, withoutRecordedLine } from "./meeting.mjs";
 import { readMarkdown } from "./readMarkdown.mjs";
@@ -107,7 +108,7 @@ export function createLoader(query, { fetchStored, timeZone }) {
   };
 
   return {
-    load: ({ kind, id }) => readers[kind](id),
+    load: ({ kind, id, screens }) => (kind === "day" ? dayDocument(query, { day: id, screens }) : readers[kind](id)),
     /** The upload itself. Nothing is fetched until open() is called. */
     async original(id) {
       const doc = await upload(id);
