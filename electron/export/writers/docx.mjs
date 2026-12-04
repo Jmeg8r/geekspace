@@ -24,10 +24,10 @@ const HEADINGS = [
 ];
 
 // eslint-disable-next-line no-control-regex -- control characters are what this removes
-const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g;
+const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
 // Not toWellFormed(): that swaps half an emoji for U+FFFD, which then shows as a mark.
 const LONE = /[\ud800-\udfff]/gu;
-const clean = (text) => text.replace(FORBIDDEN, "").replace(LONE, "").replace(/�/g, "");
+const clean = (text) => text.replace(FORBIDDEN, "").replace(LONE, "");
 
 const hex = (color) => color.slice(1).toUpperCase();
 
@@ -61,8 +61,9 @@ function inline(runs, extra) {
       out.push(new ExternalHyperlink({ link: clean(href), children: group.flatMap((run) => textRuns(run, { style: "Hyperlink", ...extra })) }));
       continue;
     }
-    out.push(...group.flatMap((run) => textRuns(run, extra)));
-    if (href) out.push(...textRuns({ text: ` (${href})` }, extra));
+    // Pushed one by one: spreading every line of a long paragraph overflows the stack.
+    if (href) group.push({ text: ` (${href})` });
+    for (const run of group) for (const piece of textRuns(run, extra)) out.push(piece);
   }
   return out;
 }
@@ -111,7 +112,7 @@ function createWriter() {
     if (block.type === "checkListItem")
       return new Paragraph({ indent, children: [new TextRun(block.checked ? "☑ " : "☐ "), ...children] });
     if (block.type !== "numberedListItem") return new Paragraph({ numbering: { reference: BULLETS, level }, indent, children });
-    if (number < 0 || number > MAX_NUMBER) return new Paragraph({ indent, children: [new TextRun(`${number}. `), ...children] });
+    if (list.start < 0 || number > MAX_NUMBER) return new Paragraph({ indent, children: [new TextRun(`${number}. `), ...children] });
     starts.add(list.start);
     // Level 0 of a list of its own, moved by its indent: lists that share a definition would
     // carry on each other's count at deeper levels.

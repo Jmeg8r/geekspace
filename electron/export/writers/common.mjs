@@ -24,9 +24,12 @@ export function mediaLabel(block) {
 /** Calls visit(block, number) in order; `number` counts through each run of numbered items. */
 export function eachNumbered(blocks, visit) {
   let number = 0;
+  let counting = false;
   for (const block of blocks) {
-    const continues = number > 0 && block.start === undefined;
-    number = block.type === "numberedListItem" ? (continues ? number + 1 : (block.start ?? 1)) : 0;
+    const isNumbered = block.type === "numberedListItem";
+    const continues = counting && block.start === undefined;
+    number = isNumbered ? (continues ? number + 1 : (block.start ?? 1)) : 0;
+    counting = isNumbered;
     visit(block, number);
   }
 }
