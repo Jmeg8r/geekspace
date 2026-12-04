@@ -10,6 +10,12 @@ const api = {
   docs: {
     quickLook: (url, name) => invoke("gs:docs:quickLook", { url, name }),
   },
+  // Share (electron/export/): a page names a document and a format; it never names a file.
+  exports: {
+    save: ({ kind, id, format, title }) => invoke("gs:export:save", { kind, id, format, title }),
+    reveal: ({ exportId }) => invoke("gs:export:reveal", { exportId }),
+    share: ({ exportId }) => invoke("gs:export:share", { exportId }),
+  },
   agent: {
     status: () => invoke("gs:agent:status"),
     chat: (message, mode) => invoke("gs:agent:chat", { message, mode }),

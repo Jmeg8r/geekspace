@@ -7,6 +7,7 @@ import type { PropertyDef } from "../../../convex/lib/types";
 import type { RowDoc } from "../../lib/viewLogic";
 import { useUI } from "../../state/ui";
 import { debounce, tzOffsetMin } from "../../lib/utils";
+import { ShareMenu } from "../common/ShareMenu";
 import { Modal } from "../common/Modal";
 import { PROP_ICONS } from "../common/bits";
 import { PropertyValueCell } from "./cells";
@@ -27,6 +28,8 @@ function RowPeekInner({ rowId, onClose }: { rowId: Id<"rows">; onClose: () => vo
   const data = useQuery(api.rows.get, { rowId });
   const setContent = useMutation(api.rows.setContent);
   const removeRow = useMutation(api.rows.remove);
+  // The title being typed, which Share uses: it is saved a moment later.
+  const shownTitle = useRef<{ rowId: Id<"rows">; title: string } | null>(null);
 
   if (data === undefined) {
     return (
@@ -47,7 +50,8 @@ function RowPeekInner({ rowId, onClose }: { rowId: Id<"rows">; onClose: () => vo
     <Modal onClose={onClose} width="min(760px, 94vw)" top="7vh">
       <div className="overflow-y-auto px-10 pb-16 pt-9">
         <div className="flex items-start justify-between gap-3">
-          <TitleInput row={row as RowDoc} />
+          <TitleInput row={row as RowDoc} onTitle={(title) => (shownTitle.current = { rowId, title })} />
+          <ShareMenu source={{ kind: "row", id: row._id }} key={row._id} title={() => (shownTitle.current?.rowId === rowId ? shownTitle.current.title : row.title)} />
           <SaveAsTemplateButton row={row as RowDoc} />
           <button
             title="Delete row"
@@ -136,7 +140,7 @@ function SaveAsTemplateButton({ row }: { row: RowDoc }) {
   );
 }
 
-function TitleInput({ row }: { row: RowDoc }) {
+function TitleInput({ row, onTitle }: { row: RowDoc; onTitle: (title: string) => void }) {
   const update = useMutation(api.rows.updateProperty);
   const [title, setTitle] = useState(row.title);
   const rowRef = useRef(row._id);
@@ -164,6 +168,7 @@ function TitleInput({ row }: { row: RowDoc }) {
       placeholder="Untitled"
       onChange={(e) => {
         setTitle(e.target.value);
+        onTitle(e.target.value);
         saver.current(row._id, e.target.value);
       }}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}

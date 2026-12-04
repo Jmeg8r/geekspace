@@ -176,6 +176,11 @@ function EditableDocument({
         if (latestLocal.current === json) dirty.current = false;
       },
       report: setSaveError,
+      push: () => {
+        if (!paused.current) saverRef.current?.flush();
+      },
+      problem: () =>
+        paused.current || dirty.current ? "This document has unsaved edits. Settle the notice above it first." : null,
     });
     savesRef.current = handle;
     const pending = debounce((json: string) => handle.queue.enqueue(json), SAVE_DEBOUNCE_MS);

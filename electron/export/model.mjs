@@ -9,6 +9,8 @@ export const MODEL_BLOCK_TYPES = [
   "quote", "codeBlock", "table", "divider", "image", "video", "audio", "file",
 ];
 
+export const IMAGE_BY_NAME = "An image stored in Geekspace was exported by name only.";
+
 const MAX_SOURCE_MB = 25;
 const MAX_SOURCE_BYTES = MAX_SOURCE_MB * 1024 * 1024;
 // Table rows and cells count too, so one huge table cannot get around the limit.
@@ -116,7 +118,7 @@ function createReader() {
     const raw = asText(props.url);
     const local = isLoopback(raw);
     const linked = !local && isSafeExternalUrl(raw) ? new URL(raw).href : undefined;
-    if (type === "image") warnings.add(local ? "An image stored in Geekspace was exported by name only." : "An image from the web was exported as a link.");
+    if (type === "image") warnings.add(local ? IMAGE_BY_NAME : "An image from the web was exported as a link.");
     else if (local) warnings.add("A file stored in Geekspace was exported by name only.");
     return { name: asText(props.name), caption: asText(props.caption), source: raw, ...(linked && { href: linked }) };
   }

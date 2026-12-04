@@ -1,0 +1,87 @@
+// WHAT: puts pictures stored in Geekspace into an export document (spec R10, Security).
+// WHY: only Geekspace's own storage is ever asked, and redirects are refused, so an export never
+// contacts the internet. The bytes decide what a file is; the server's label is not believed.
+import { isLocalStorageUrl } from "../desktopSafety.mjs";
+import { IMAGE_BY_NAME } from "./model.mjs";
+
+const MB = 1024 * 1024;
+const MAX_IMAGES = 50;
+const MAX_IMAGE_MB = 10;
+const MAX_TOTAL_MB = 100;
+const FETCH_MS = 10_000;
+
+class LimitError extends Error {}
+
+function jpegSize(bytes) {
+  let at = 2;
+  while (at + 9 < bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1];
+    const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
+    if (isFrame) return { height: bytes.readUInt16BE(at + 5), width: bytes.readUInt16BE(at + 7) };
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return { width: 0, height: 0 };
+}
+
+/** What kind of picture these bytes are, or undefined. SVG is left out: it can hold scripts. */
+export function sniff(bytes) {
+  const ascii = (from, to) => bytes.toString("latin1", from, to);
+  if (bytes.length < 24) return undefined;
+  if (ascii(0, 8) === "\x89PNG\r\n\x1a\n") return { type: "png", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  if (ascii(0, 4) === "GIF8") return { type: "gif", width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8) };
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return { type: "jpeg", ...jpegSize(bytes) };
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { type: "webp", width: 0, height: 0 };
+  return undefined;
+}
+
+async function readCapped(response) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_IMAGE_MB * MB) throw new LimitError(`A picture is over ${MAX_IMAGE_MB} MB, so the document was not exported.`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+const everyBlock = (blocks) => blocks.flatMap((block) => [block, ...everyBlock(block.children)]);
+
+/** `port()` is Geekspace's own storage port. */
+export function createImageLoader({ port, fetch }) {
+  async function load(url) {
+    try {
+      const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(FETCH_MS) });
+      if (!response.ok) return undefined;
+      const data = await readCapped(response);
+      const kind = sniff(data);
+      return kind && { ...kind, data };
+    } catch (err) {
+      if (err instanceof LimitError) throw err;
+      // The picture stays in the document by name, and the caller warns about it.
+      console.warn(`export: a stored picture could not be read (${err?.name ?? "Error"})`);
+      return undefined;
+    }
+  }
+
+  return async function addImages(doc) {
+    const stored = everyBlock(doc.blocks).filter((b) => b.type === "image" && isLocalStorageUrl(b.source, port()));
+    const urls = new Set(stored.map((b) => b.source));
+    if (urls.size > MAX_IMAGES) throw new LimitError(`This document has more than ${MAX_IMAGES} pictures, so it was not exported.`);
+    const pictures = new Map();
+    let total = 0;
+    for (const url of urls) {
+      const picture = await load(url);
+      total += picture?.data.length ?? 0;
+      if (total > MAX_TOTAL_MB * MB) throw new LimitError(`The pictures are over ${MAX_TOTAL_MB} MB in all, so the document was not exported.`);
+      if (picture) pictures.set(url, picture);
+    }
+    const place = (blocks) => blocks.map((block) => {
+      const picture = block.type === "image" ? pictures.get(block.source) : undefined;
+      return { ...block, ...(picture && { picture }), children: place(block.children) };
+    });
+    const blocks = place(doc.blocks);
+    const missing = everyBlock(blocks).some((b) => b.type === "image" && !b.picture && !b.href);
+    return { ...doc, blocks, warnings: doc.warnings.filter((w) => w !== IMAGE_BY_NAME || missing) };
+  };
+}

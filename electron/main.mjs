@@ -43,6 +43,7 @@ import { forwardCallPrompt, forwardStatus, registerDayRecorderIpc } from "./dayR
 import { createKeyStore, registerAssistantIpc } from "./assistantKey.mjs";
 import { registerLinearIpc } from "./linearDrafts.mjs";
 import { startDayRecorder } from "./dayRecorderRuntime.mjs";
+import { registerExportIpc } from "./export/ipc.mjs";
 import { createQuitHold } from "./dayRecorderService.mjs";
 import {
   getFunctionSyncResult,
@@ -551,12 +552,14 @@ let dayRecorder = null;
 let holdQuitForDayRecorder = null;
 
 /**
- * The app's own windows, without the Day Recorder's hidden mic window. WHY: several lookups
- * here take "the first window" as the app window, and the capture window must never be it.
+ * The app's own windows, without the Day Recorder's hidden mic window or the hidden window that
+ * makes a PDF. WHY: several lookups here take "the first window" as the app window.
  */
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((w) => !dayRecorder?.isCaptureWindow(w));
+  return BrowserWindow.getAllWindows().filter((w) => !dayRecorder?.isCaptureWindow(w) && !exports.isPdfWindow(w));
 }
+// Share (docs/changes/2026-12-03-document-export/).
+const exports = registerExportIpc({ handle, convexUrl, appWindow: () => appWindows()[0] });
 // Registered before the recorder exists: until it starts, or if it failed to, they say so.
 registerDayRecorderIpc({ handle, recorder: () => dayRecorder });
 // The assistant's API key (plan PR 6a, spec F4): Keychain-encrypted, owner-only, write-only from

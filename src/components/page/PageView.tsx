@@ -6,6 +6,7 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { fallbackNav, useUI } from "../../state/ui";
 import { cn, debounce } from "../../lib/utils";
 import { hashColor } from "../../lib/optionColors";
+import { ShareMenu } from "../common/ShareMenu";
 import { Popover } from "../common/Popover";
 import { MenuItem, MenuList } from "../common/Menu";
 import { Chip } from "../common/bits";
@@ -100,6 +101,9 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
         >
           <Star size={16} fill={page.favorite ? "currentColor" : "none"} />
         </button>
+        {page.kind === "doc" && (
+          <ShareMenu source={{ kind: "page", id: page._id }} title={() => title} />
+        )}
         <Popover
           placement="bottom-end"
           trigger={(props) => (

@@ -2,7 +2,7 @@
 // WHY: Word refuses a whole file over one bad value, so its own limits are handled here:
 // characters XML forbids, 63 table columns, long link addresses, 9 list levels, big numbers.
 import {
-  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, LevelFormat, Packer, Paragraph, ShadingType,
+  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, ShadingType,
   Tab, Table, TableCell, TableRow, TextRun, VerticalMergeType, WidthType,
 } from "docx";
 import { tableCells, tableGrid } from "../model.mjs";
@@ -19,6 +19,9 @@ const MAX_LEVELS = 9;
 const MAX_COLUMNS = 63;
 const MAX_LINK = 2000;
 const MAX_NUMBER = 32_767;
+const TWIPS_PER_PIXEL = 15;
+const MAX_PICTURE_HEIGHT = 816; // 8.5 inches, in pixels
+const WORD_PICTURES = { png: "png", gif: "gif", jpeg: "jpg" };
 const MONO = "Courier New";
 const BULLETS = "bullets";
 const HEADINGS = [
@@ -115,6 +118,24 @@ function createWriter(earlier) {
     return [out, new Paragraph({})];
   }
 
+  function picture(block, left) {
+    const { type, width, height, data } = block.picture;
+    const label = new Paragraph({ indent: { left }, children: inline([{ text: mediaLabel(block) }]) });
+    if (!WORD_PICTURES[type] || width < 1 || height < 1) {
+      warnings.add("A picture of a kind Word cannot hold was exported by name only.");
+      return [label];
+    }
+    const scale = Math.min(1, (PAGE_TEXT_WIDTH - left) / TWIPS_PER_PIXEL / width, MAX_PICTURE_HEIGHT / height);
+    const size = { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+    const alt = clean(block.name || "Picture");
+    const out = [new Paragraph({
+      indent: { left },
+      children: [new ImageRun({ type: WORD_PICTURES[type], data, transformation: size, altText: { name: alt, title: alt, description: alt } })],
+    })];
+    if (block.caption) out.push(new Paragraph({ indent: { left }, children: inline([{ text: block.caption }]) }));
+    return out;
+  }
+
   function listItem(block, number, level, list) {
     const left = HALF_INCH * (level + 1);
     const indent = { left, hanging: HANGING };
@@ -162,6 +183,7 @@ function createWriter(earlier) {
       case "video":
       case "audio":
       case "file":
+        if (value.picture) return picture(value, left);
         return [new Paragraph({ indent, children: inline([{ text: mediaLabel(value), ...(value.href && { href: value.href }) }]) })];
       default:
         return [new Paragraph({ indent, children: inline(value.runs) })];

@@ -10,6 +10,12 @@ export interface ExportRun {
   textColor?: string;
   backgroundColor?: string;
 }
+export interface ExportPicture {
+  type: "png" | "gif" | "jpeg" | "webp";
+  width: number;
+  height: number;
+  data: Buffer;
+}
 export interface ExportCell {
   runs: ExportRun[];
   colspan: number;
@@ -25,7 +31,7 @@ export type ExportBlock = WithChildren &
     | { type: "codeBlock"; language: string; text: string }
     | { type: "table"; rows: ExportCell[][]; headerRows: number }
     | { type: "divider" }
-    | { type: "image" | "video" | "audio" | "file"; name: string; caption: string; source: string; href?: string }
+    | { type: "image" | "video" | "audio" | "file"; name: string; caption: string; source: string; href?: string; picture?: ExportPicture }
   );
 export interface ExportDoc {
   title: string;
@@ -33,6 +39,7 @@ export interface ExportDoc {
   blocks: ExportBlock[];
   warnings: string[];
 }
+export const IMAGE_BY_NAME: string;
 export const MODEL_BLOCK_TYPES: string[];
 export function documentFromBlockNote(input: { title: string; content: string | undefined; header?: string[] }): ExportDoc;
 export function tableGrid(rows: ExportCell[][]): ExportRun[][][];
