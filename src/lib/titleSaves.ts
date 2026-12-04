@@ -1,98 +1,113 @@
 // WHAT: a page's, row's or meeting's title edits, saved after a short pause, and settled with the
-// rest of the document before an export (Codex review of PR 132, rounds 2 to 6).
-// WHY its own tracker: titles save through their own mutation, apart from the editor's save queue,
-// so "save what is on screen first" could otherwise export an old title without a word. Like the
-// editor's queues, there is one per document for the life of the window: leaving a page must not
-// forget a title that is still saving or failed.
+// rest of the document before an export (Codex review of PR 132, rounds 2 to 8).
+// WHY its own tracker: titles save through their own mutations, apart from the editor's save
+// queue, so "save what is on screen first" could otherwise export an old title without a word.
+// Like the editor's queues it lives for the window, so leaving a page forgets nothing.
+// WHY one queue for a group: renaming a meeting renames its notes page too, so their saves must
+// land in the order they were typed, or an older rename overwrites a newer title.
 
-type Entry = {
-  save: (title: string) => Promise<void>;
-  /** The newest title typed that no save has confirmed yet. */
-  wanted: string | null;
-  /** Why the last try to save `wanted` failed. */
+type Save = (title: string) => Promise<void>;
+type Item = { title: string; save: Save; from: symbol };
+
+type Group = {
+  /** Titles typed and not yet confirmed saved, oldest first. The first may be on its way. */
+  queue: Item[];
+  sending: Item | null;
+  /** Why a title failed. Nothing more is sent until a title is typed again. */
   error: string | null;
   running: Promise<void> | null;
   timer: ReturnType<typeof setTimeout> | null;
   mounts: number;
 };
 
-const entries = new Map<string, Entry>();
+const groups = new Map<string, Group>();
+/** Which group each document's titles are in: its own, or a linked one. */
+const groupOf = new Map<string, string>();
+
+const groupFor = (documentId: string) => groups.get(groupOf.get(documentId) ?? documentId);
 
 /**
- * Saves until nothing newer is waiting. A failure stops it; a newer title typed meanwhile is tried
- * next. A title that failed is never sent from here: only typing again (set) clears the failure.
+ * Saves the queue in order until it is empty. A failed title is dropped and the queue stops,
+ * unless the same box has a newer title waiting, which replaces it. A failure is never sent
+ * again from here: a newer title saved since would be overwritten (round 6).
  */
-function drain(entry: Entry): Promise<void> {
-  if (entry.timer) clearTimeout(entry.timer);
-  entry.timer = null;
-  if (entry.error !== null) return entry.running ?? Promise.resolve();
-  entry.running ??= (async () => {
-    while (entry.wanted !== null) {
-      const title = entry.wanted;
+function drain(group: Group): Promise<void> {
+  if (group.timer) clearTimeout(group.timer);
+  group.timer = null;
+  if (group.error !== null) return group.running ?? Promise.resolve();
+  group.running ??= (async () => {
+    while (group.queue.length > 0 && group.error === null) {
+      const item = group.queue[0];
+      group.sending = item;
       try {
-        await entry.save(title);
-        if (entry.wanted === title) {
-          entry.wanted = null;
-          entry.error = null;
-        }
+        await item.save(item.title);
+        group.queue.shift();
       } catch (err) {
         console.warn("A title could not be saved", err);
-        if (entry.wanted !== title) continue;
-        entry.error = String(err);
-        break;
+        group.queue.shift();
+        const replaced = group.queue.some((next) => next.from === item.from);
+        if (!replaced) group.error = String(err);
+      } finally {
+        group.sending = null;
       }
     }
   })().finally(() => {
-    entry.running = null;
+    group.running = null;
   });
-  return entry.running;
+  return group.running;
 }
 
-function forgetIfDone(documentId: string, entry: Entry) {
-  if (entry.mounts === 0 && entry.wanted === null && !entry.running && entries.get(documentId) === entry) entries.delete(documentId);
+function forgetIfDone(key: string, group: Group) {
+  if (group.mounts > 0 || group.queue.length > 0 || group.running || groups.get(key) !== group) return;
+  groups.delete(key);
+  for (const [documentId, linked] of groupOf) if (linked === key) groupOf.delete(documentId);
 }
 
-/** True while a title of this document is typed, saving, or failed. */
+/** True while a title of this document's group is typed, saving, or failed. */
 export function titleWaiting(documentId: string): boolean {
-  const entry = entries.get(documentId);
-  return Boolean(entry && (entry.wanted !== null || entry.running));
+  const group = groupFor(documentId);
+  return Boolean(group && (group.queue.length > 0 || group.running || group.error !== null));
 }
 
 /**
- * Sends a title typed but not yet sent, and waits for a save on its way. Resolves to why the
- * newest title is not saved, or null. A failed title is reported, never sent again on its own:
- * a newer title saved since, here or on a linked meeting or notes page, would be overwritten
- * (Codex review of PR 132, round 6). Typing it again sends it.
+ * Sends what is typed and waits for it. Resolves to why the newest title is not saved, or null.
+ * Typing a title again clears a failure and sends what is queued, in order.
  */
 export async function settleTitle(documentId: string): Promise<string | null> {
-  const entry = entries.get(documentId);
-  if (!entry) return null;
-  if (entry.running) await entry.running;
-  if (entry.wanted !== null) await drain(entry);
-  const problem =
-    entry.wanted === null ? null : `Your latest title could not be saved: ${entry.error ?? "it is still saving"}. Type the title again.`;
-  forgetIfDone(documentId, entry);
-  return problem;
+  const group = groupFor(documentId);
+  if (!group) return null;
+  // Repeats while titles are typed meanwhile; settleDocuments' time limit bounds it.
+  do await drain(group);
+  while (group.queue.length > 0 && group.error === null);
+  const key = groupOf.get(documentId) ?? documentId;
+  if (group.error !== null) return `Your latest title could not be saved: ${group.error}. Type the title again.`;
+  forgetIfDone(key, group);
+  return null;
 }
 
-export function trackTitleSaves(documentId: string, save: (title: string) => Promise<void>, pauseMs: number) {
-  const entry: Entry = entries.get(documentId) ?? { save, wanted: null, error: null, running: null, timer: null, mounts: 0 };
-  entries.set(documentId, entry);
-  entry.save = save;
-  entry.mounts += 1;
+/** `group` links this document's titles to another's queue (a meeting to its notes page). */
+export function trackTitleSaves(documentId: string, save: Save, pauseMs: number, { group: key = documentId } = {}) {
+  const group: Group = groups.get(key) ?? { queue: [], sending: null, error: null, running: null, timer: null, mounts: 0 };
+  groups.set(key, group);
+  groupOf.set(documentId, key);
+  group.mounts += 1;
+  const from = Symbol(documentId);
   return {
     set(title: string) {
-      entry.wanted = title;
-      entry.error = null;
-      if (entry.timer) clearTimeout(entry.timer);
-      entry.timer = setTimeout(() => void drain(entry), pauseMs);
+      group.error = null;
+      const last = group.queue.at(-1);
+      // Merges with this box's waiting save, never with one on its way.
+      if (last && last.from === from && last !== group.sending) Object.assign(last, { title, save });
+      else group.queue.push({ title, save, from });
+      if (group.timer) clearTimeout(group.timer);
+      group.timer = setTimeout(() => void drain(group), pauseMs);
     },
     /** Sends what is waiting now; a failed title waits to be typed again. */
-    flush: () => void drain(entry),
+    flush: () => void drain(group),
     /** Sends what is waiting. Until it is saved, an export of this document still asks about it. */
     detach() {
-      entry.mounts -= 1;
-      void drain(entry).then(() => forgetIfDone(documentId, entry));
+      group.mounts -= 1;
+      void drain(group).then(() => forgetIfDone(key, group));
     },
   };
 }

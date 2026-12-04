@@ -103,4 +103,4 @@ Round 1 at ec53e53: CLEAN. No findings.
 | 5 | 6223e38 | P2 | Documents were not rechecked until all were quiet | Fixed d166e96 |
 | 6 | d166e96 | P2 | Retrying a failed meeting rename could overwrite a newer page title | Fixed 4704ede: failures are reported, not resent |
 | 7 | 4704ede | P2 | A timer already set could resend a failed title | Fixed 7e13520 |
-| 8 | 7e13520 | P2 | A meeting rename and a notes-page title edit can save out of order, so the older wins | Open. The race existed before this branch (the meeting page's delayed rename fired after leaving). Stopped for James (stop rule 7). |
+| 8 | 7e13520 | P2 | A meeting rename and a notes-page title edit can save out of order, so the older wins | James chose to fix it in this PR (stop rule 7): one ordered queue per meeting and notes page |

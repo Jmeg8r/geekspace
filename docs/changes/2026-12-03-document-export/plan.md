@@ -130,3 +130,5 @@ Share surfaces; opened Word and PDF files on both systems.
   meeting rename also renames its notes page and a retry could overwrite a newer title. Typing it again sends it.
 - Codex round 7 on step 7: the no-resend rule lives in the one function that sends titles, so a timer already set
   cannot resend a failed title.
+- Codex round 8 on step 7 (James chose to fix it in this PR): a meeting's title saves share its notes page's queue,
+  so titles land in the order typed. Typing again merges with its own waiting save, never one on its way.
