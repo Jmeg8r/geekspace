@@ -164,6 +164,19 @@ describe("Word tables", () => {
     expect(over.warnings).toEqual(["A table with more than 63 columns was exported as lines of text."]);
   });
 
+  it("keeps a nested table inside a US Letter page", async () => {
+    const nested = (n: number): object[] => JSON.parse('[{"type":"paragraph","content":"p","children":'.repeat(n) + JSON.stringify([table([{ cells: ["a", "b"] }])]) + "}]".repeat(n));
+    for (const [levels, indent] of [[0, 0], [8, 5760]]) {
+      const w = await word(nested(levels));
+      expect(w.attr(w.document, "w:pgSz", "w:w")).toBe("12240");
+      expect(w.attr(w.document, "w:tblInd", "w:w") ?? "0").toBe(String(indent));
+      const grid = w.all(w.document, "w:gridCol").reduce((sum, g) => sum + Number(g.getAttribute("w:w")), 0);
+      expect(grid + indent).toBe(9360);
+      expect(w.attr(w.document, "w:tblW", "w:type")).toBe("dxa");
+      expect(Number(w.attr(w.document, "w:tblW", "w:w")) + indent).toBe(9360);
+    }
+  });
+
   it("keeps tables apart and never ends the page with one", async () => {
     const w = await word([table([{ cells: ["a"] }]), table([{ cells: ["b"] }])]);
     const body = w.all(w.document, "w:body")[0];
@@ -172,6 +185,8 @@ describe("Word tables", () => {
     tags.forEach((t, i) => t === "w:tbl" && expect(tags[i + 1]).toBe("w:p"));
   });
 });
+
+const table64 = () => ({ type: "table", content: { type: "tableContent", rows: [{ cells: Array.from({ length: 64 }, () => "x") }] } });
 
 describe("Word safety", () => {
   it("removes characters XML forbids and keeps the rest", async () => {
@@ -216,6 +231,11 @@ describe("Word safety", () => {
     const over = await word(para(link(2001)));
     expect(over.all(over.document, "w:hyperlink")).toHaveLength(0);
     expect(over.textOf(over.find("Geek"))).toBe(`Geek (${link(2001)})`);
+  });
+
+  it("passes on warnings from reading the document, once each", async () => {
+    const w = await word([{ type: "image", props: { url: "http://127.0.0.1:3210/api/storage/1", name: "p" } }, table64()]);
+    expect(w.warnings).toEqual(["An image stored in Geekspace was exported by name only.", "A table with more than 63 columns was exported as lines of text."]);
   });
 
   it("flattens nesting past 9 levels and says so", async () => {
