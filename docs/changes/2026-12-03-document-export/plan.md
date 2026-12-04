@@ -114,3 +114,6 @@ Share surfaces; opened Word and PDF files on both systems.
 - The Claude lane exports pages and rows only; it cannot look up meetings or uploads, and widening its allowlist
   would send transcripts and screen text to Anthropic. That stays James's choice.
 - Re-run with qwen3-coder:30b: saved edits then exported; a failed save left no file and the model said why.
+- Codex round 2 on step 7: titles save through their own mutation, so they get a tracker that settles with the
+  document (send what waits, wait, retry a failure once). The agent panel listens while closed, so a reply or a
+  saved file is not lost when it is closed mid-turn.

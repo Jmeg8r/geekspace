@@ -28,6 +28,8 @@ touches:
   - src/components/agent/AgentPanel.tsx
   - src/lib/agentBridge.ts
   - src/lib/exportSettle.ts
+  - src/lib/titleSaves.ts
+  - tests/titleSaves.test.ts
   - src/App.tsx
   - tests/exportSettle.test.ts
   - tests/exportAgent.test.ts

@@ -50,8 +50,8 @@ export function AgentPanel() {
     });
   }, [open]);
 
+  // Listens while mounted, closed or not: a turn keeps running after the panel closes.
   useEffect(() => {
-    if (!open) return;
     return onAgentEvent((e) => {
       if (e.type === "export") {
         const made = { exportId: e.exportId, fileName: e.fileName };
@@ -80,7 +80,7 @@ export function AgentPanel() {
         });
       }
     });
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });

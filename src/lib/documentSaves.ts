@@ -1,4 +1,5 @@
 import { createSaveQueue } from "./saveQueue";
+import { settleTitle } from "./titleSaves";
 
 // WHAT: one save queue per document for the life of the window, shared by every editor
 // mount of that document. Saves report to whichever editor is mounted now.
@@ -67,6 +68,8 @@ const SETTLE_MS = 10_000;
  * save failed or an edit conflict holds the queue, and an export would then use an old copy.
  */
 export async function settleDocument(documentId: string, { timeoutMs = SETTLE_MS } = {}): Promise<string | null> {
+  const title = await settleTitle(documentId);
+  if (title) return title;
   const entry = entries.get(documentId);
   if (!entry) return null;
   entry.hooks.push?.();

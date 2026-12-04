@@ -33,7 +33,7 @@ describe("title saves", () => {
     title.detach();
   });
   it("try a failed title once more, and say so when it fails again", async () => {
-    const save = vi.fn(async (_title: string) => { throw new Error("backend down"); });
+    const save = vi.fn(async (_title: string): Promise<void> => { throw new Error("backend down"); });
     const title = trackTitleSaves("title-bad", save, 0);
     title.set("Lost?");
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
@@ -49,7 +49,7 @@ describe("title saves", () => {
     const title = trackTitleSaves("title-leave", save, PAUSE_MS);
     title.set("Last");
     title.detach();
-    expect(save).toHaveBeenCalledWith("Last");
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("Last"));
     await expect(settleDocument("title-leave")).resolves.toBeNull();
   });
 });

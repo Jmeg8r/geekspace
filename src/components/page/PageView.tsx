@@ -4,9 +4,12 @@ import { Check, MoreHorizontal, Plus, Star, Trash2, X } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { fallbackNav, useUI } from "../../state/ui";
-import { cn, debounce } from "../../lib/utils";
+import { cn } from "../../lib/utils";
 import { hashColor } from "../../lib/optionColors";
 import { ShareMenu } from "../common/ShareMenu";
+import { trackTitleSaves } from "../../lib/titleSaves";
+
+const TITLE_PAUSE_MS = 400;
 import { Popover } from "../common/Popover";
 import { MenuItem, MenuList } from "../common/Menu";
 import { Chip } from "../common/bits";
@@ -77,15 +80,13 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
     }
   }, [page._id, page.title]);
 
-  const saveTitle = useRef(
-    debounce((pageId: Id<"pages">, value: string) => {
-      void update({ pageId, title: value });
-    }, 400)
-  );
+  // Made in an effect, not at render: React's development double-mount would otherwise detach it.
+  const saveTitle = useRef<ReturnType<typeof trackTitleSaves> | null>(null);
   useEffect(() => {
-    const saver = saveTitle.current;
-    return () => saver.flush();
-  }, []);
+    const saver = trackTitleSaves(page._id, async (value) => void (await update({ pageId: page._id, title: value })), TITLE_PAUSE_MS);
+    saveTitle.current = saver;
+    return () => saver.detach();
+  }, [page._id, update]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-14 pb-2 pt-10">
@@ -154,7 +155,7 @@ function PageHeader({ page }: { page: Doc<"pages"> }) {
         placeholder="Untitled"
         onChange={(e) => {
           setTitle(e.target.value);
-          saveTitle.current(page._id, e.target.value);
+          saveTitle.current?.set(e.target.value);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();

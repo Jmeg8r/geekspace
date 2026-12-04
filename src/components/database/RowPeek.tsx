@@ -6,8 +6,11 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import type { PropertyDef } from "../../../convex/lib/types";
 import type { RowDoc } from "../../lib/viewLogic";
 import { useUI } from "../../state/ui";
-import { debounce, tzOffsetMin } from "../../lib/utils";
+import { tzOffsetMin } from "../../lib/utils";
 import { ShareMenu } from "../common/ShareMenu";
+import { trackTitleSaves } from "../../lib/titleSaves";
+
+const TITLE_PAUSE_MS = 350;
 import { Modal } from "../common/Modal";
 import { PROP_ICONS } from "../common/bits";
 import { PropertyValueCell } from "./cells";
@@ -151,15 +154,14 @@ function TitleInput({ row, onTitle }: { row: RowDoc; onTitle: (title: string) =>
     }
   }, [row._id, row.title]);
 
-  const saver = useRef(
-    debounce((rowId: Id<"rows">, value: string) => {
-      void update({ rowId, propId: "title", value, tzOffsetMin: tzOffsetMin() });
-    }, 350)
-  );
+  // Made in an effect, not at render: React's development double-mount would otherwise detach it.
+  const saver = useRef<ReturnType<typeof trackTitleSaves> | null>(null);
   useEffect(() => {
-    const s = saver.current;
-    return () => s.flush();
-  }, []);
+    const rowId = row._id;
+    const s = trackTitleSaves(rowId, async (value) => void (await update({ rowId, propId: "title", value, tzOffsetMin: tzOffsetMin() })), TITLE_PAUSE_MS);
+    saver.current = s;
+    return () => s.detach();
+  }, [row._id, update]);
 
   return (
     <input
@@ -169,7 +171,7 @@ function TitleInput({ row, onTitle }: { row: RowDoc; onTitle: (title: string) =>
       onChange={(e) => {
         setTitle(e.target.value);
         onTitle(e.target.value);
-        saver.current(row._id, e.target.value);
+        saver.current?.set(e.target.value);
       }}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       className="w-full bg-transparent text-[26px] font-extrabold tracking-tight outline-none placeholder:text-ink-3"
