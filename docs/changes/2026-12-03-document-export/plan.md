@@ -109,3 +109,8 @@ Share surfaces; opened Word and PDF files on both systems.
   removed. The model gets the path and warnings; the panel gets an export id for Show in folder.
 - Proof run: qwen3-coder:30b exported a stand-in page in 5 seconds and refused a Day record. The Claude lane could not
   run: no Claude Code login on this Mac ("Not logged in"). Its options are covered by tests only.
+- Codex round 1 on step 7: before ARCHITECT exports, main asks the app window to save that document (a meeting: its
+  notes page) and waits up to 12 seconds. A failed save, an open conflict, no window or no answer stops the export.
+- The Claude lane exports pages and rows only; it cannot look up meetings or uploads, and widening its allowlist
+  would send transcripts and screen text to Anthropic. That stays James's choice.
+- Re-run with qwen3-coder:30b: saved edits then exported; a failed save left no file and the model said why.

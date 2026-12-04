@@ -27,6 +27,9 @@ touches:
   - electron/architectLocal.d.mts
   - src/components/agent/AgentPanel.tsx
   - src/lib/agentBridge.ts
+  - src/lib/exportSettle.ts
+  - src/App.tsx
+  - tests/exportSettle.test.ts
   - tests/exportAgent.test.ts
   - src/components/dayRecorder/DayRecordView.tsx
   - src/components/docs/DocViewer.tsx

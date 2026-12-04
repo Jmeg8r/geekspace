@@ -8,6 +8,14 @@ export interface AgentTool {
   description: string;
   fields: { [field: string]: ZodString | ZodOptional<ZodString> } | {};
   parameters: object;
+  limitedTo(kinds: ("page" | "row" | "meeting" | "doc")[]): AgentTool;
   run(args: object, onEvent: (frame: AgentFrame) => void): Promise<{ text: string; isError: boolean }>;
 }
-export function createExportTool(deps: { service: ReturnType<typeof createExportService>; folder: () => string; now: () => Date }): AgentTool;
+/** What a lane needs from a tool. */
+export type LaneTool = Omit<AgentTool, "limitedTo">;
+export function createExportTool(deps: {
+  service: ReturnType<typeof createExportService>;
+  folder: () => string;
+  now: () => Date;
+  settle: (source: { kind: string; id: string }) => Promise<string | null>;
+}): AgentTool;

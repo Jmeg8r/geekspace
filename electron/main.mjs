@@ -403,10 +403,12 @@ handle("gs:agent:reset", async () => {
 // One turn at a time across both lanes: a second message mid-turn would interleave
 // with the running conversation.
 // export_document (docs/changes/2026-12-03-document-export, spec R7) runs here, for both lanes.
-const runAgentTurn = oneTurnAtATime((mode, message, onEvent) => {
-  const extraTools = [exports.agentTool];
-  return mode === "claude" ? runArchitect(message, onEvent, { extraTools }) : runArchitectLocal(message, onEvent, { extraTools });
-});
+// The Claude lane cannot look up meetings or uploads (spec, Risks), so it exports pages and rows.
+const runAgentTurn = oneTurnAtATime((mode, message, onEvent) =>
+  mode === "claude"
+    ? runArchitect(message, onEvent, { extraTools: [exports.agentTool.limitedTo(["page", "row"])] })
+    : runArchitectLocal(message, onEvent, { extraTools: [exports.agentTool] })
+);
 ipcMain.handle("gs:agent:chat", async (event, { message, mode }) => {
   if (!fromApp(event)) return REFUSED;
   try {
