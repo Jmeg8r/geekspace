@@ -103,3 +103,9 @@ Share surfaces; opened Word and PDF files on both systems.
 - The page sends a date and the tick; main works out the day's window. Unticked screenshot text is never read. The
   notice and the tick are in the Share menu, before the Save dialog, so Windows shows them too. The tick clears when the menu closes.
 - A day stops at 10,000 rows or 25 MB of text. Drafts and the assistant's actions are not exported: R9 names the summary and transcripts.
+- Step 7: export_document runs in Electron main. The local lane lists it after the MCP tools; the Claude lane gets
+  it from an in-process server named geekspace_export, approved by that one name. mcp/index.mjs is unchanged.
+- Names are "<title>-YYYY-MM-DD-HHmm.<format>", then -2, -3 up to 100. fileName is only a title; any path in it is
+  removed. The model gets the path and warnings; the panel gets an export id for Show in folder.
+- Proof run: qwen3-coder:30b exported a stand-in page in 5 seconds and refused a Day record. The Claude lane could not
+  run: no Claude Code login on this Mac ("Not logged in"). Its options are covered by tests only.

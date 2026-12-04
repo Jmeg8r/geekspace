@@ -21,6 +21,13 @@ touches:
   - src/components/database/RowPeek.tsx
   - convex/meetings.ts
   - convex/schema.ts
+  - electron/architect.mjs
+  - electron/architect.d.mts
+  - electron/architectLocal.mjs
+  - electron/architectLocal.d.mts
+  - src/components/agent/AgentPanel.tsx
+  - src/lib/agentBridge.ts
+  - tests/exportAgent.test.ts
   - src/components/dayRecorder/DayRecordView.tsx
   - src/components/docs/DocViewer.tsx
   - tests/exportDayRecord.test.ts
