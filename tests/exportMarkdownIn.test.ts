@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markdownBlocks } from "../electron/export/markdownIn.mjs";
+import { readMarkdown } from "../electron/export/readMarkdown.mjs";
 import { documentFromBlockNote } from "../electron/export/model.mjs";
 import { writeMarkdown } from "../electron/export/writers/markdown.mjs";
 import { writeText } from "../electron/export/writers/text.mjs";
@@ -19,12 +20,16 @@ describe("reading Markdown", () => {
     expect(again(source)).toBe(source);
   });
   it("reads a hard break, an entity, an escape and a raw tag as text", () => {
-    expect(writeText(doc("a  \nb &amp; c&#33; \\* <b>d</b> x<br>y"))).toBe("T\n\na\nb & c! * <b>d</b> x\ny\n");
+    expect(writeText(doc("a  \nb &amp; c&#33; \\* <b>d</b> x<br>y &pound;1 Caf&eacute; &nope;"))).toBe("T\n\na\nb & c! * <b>d</b> x\ny £1 Café &nope;\n");
   });
-  it("keeps blocks inside list items and quotes", () => {
-    expect(doc("- a\n\n  more\n\n> one\n>\n> - two").blocks).toMatchObject([
-      { type: "bulletListItem", children: [{ type: "paragraph" }] }, { type: "quote", children: [{ type: "bulletListItem" }] },
-    ]);
+  it("keeps blocks inside list items", () => {
+    expect(doc("- a\n\n  more").blocks).toMatchObject([{ type: "bulletListItem", children: [{ type: "paragraph" }] }]);
+  });
+  it("keeps every quoted paragraph quoted, and says when another kind of block cannot be", () => {
+    expect(again("> first\n>\n> second\n>\n> > third")).toBe("> first\n\n> second\n\n> third\n");
+    expect(doc("> first\n>\n> second").warnings).toEqual([]);
+    expect(doc("> first\n>\n> - a\n> - b").blocks.map((b) => b.type)).toEqual(["quote", "bulletListItem", "bulletListItem"]);
+    expect(doc("> first\n>\n> - a").warnings).toEqual(["A list, table, heading or code inside a quotation was exported outside it."]);
   });
   it("keeps raw HTML blocks as text", () => {
     expect(writeText(doc("<div>\nhello\n</div>"))).toContain("hello");
@@ -60,9 +65,21 @@ describe("reading Markdown", () => {
     expect(() => markdownBlocks("a".repeat(1_000_001))).toThrow("too long");
     expect(() => markdownBlocks("- a\n".repeat(10_001))).toThrow("too long");
   });
-  it("gives up with a clear message when nested too deeply or too slow", () => {
+  it("gives up with a clear message when nested too deeply", () => {
     expect(() => markdownBlocks(">".repeat(5000))).toThrow("nested too deeply");
-    let clock = 0;
-    expect(() => markdownBlocks("a\n\nb\n\nc", { now: () => (clock += 6000) })).toThrow("took too long");
+  });
+});
+
+describe("the Markdown worker", () => {
+  it("gives the same blocks, and passes on why it could not", async () => {
+    expect(await readMarkdown("- a")).toEqual(markdownBlocks("- a"));
+    await expect(readMarkdown("a".repeat(1_000_001))).rejects.toThrow("too long");
+  });
+  it("stops a slow file without stopping this thread", async () => {
+    let ticks = 0;
+    const timer = setInterval(() => { ticks += 1; }, 20);
+    await expect(readMarkdown(`- a\n${"  a\n".repeat(200_000)}`, { timeoutMs: 500 })).rejects.toThrow("took too long");
+    clearInterval(timer);
+    expect(ticks).toBeGreaterThan(5);
   });
 });
