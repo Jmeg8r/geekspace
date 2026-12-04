@@ -18,8 +18,14 @@ describe("Share", () => {
 });
 
 describe("Share on the other screens", () => {
-  it("is on meetings, and settles the notes page being edited", () => {
-    expect(read("src/components/meetings/MeetingsView.tsx")).toMatch(/<ShareMenu\s+source=\{\{ kind: "meeting", id: meetingId \}\}\s+settle=\{meeting\.pageId\}/);
+  // A rename of either renames both, so Share saves the meeting and its notes page first (Codex review of PR 132, round 11).
+  it("is on meetings, and saves the meeting and its notes page first", () => {
+    expect(read("src/components/meetings/MeetingsView.tsx")).toMatch(/<ShareMenu\s+source=\{\{ kind: "meeting", id: meetingId \}\}\s+settle=\{\[meetingId, \.\.\.\(meeting\.pageId \? \[meeting\.pageId\] : \[\]\)\]\}/);
+  });
+  it("on a meeting's notes page, saves the meeting first too", () => {
+    const page = read("src/components/page/PageView.tsx");
+    expect(page).toContain("useQuery(api.meetings.getByPage, { pageId: page._id })");
+    expect(page).toContain("settle={[page._id, ...(meeting ? [meeting.meetingId] : [])]}");
   });
   it("is on uploads, with the formats that fit the file", () => {
     expect(read("src/components/docs/DocViewer.tsx")).toContain('<ShareMenu source={{ kind: "doc", id: doc._id }} formats={uploadFormats(doc.name, doc.mime)}');
