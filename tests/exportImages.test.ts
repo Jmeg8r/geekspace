@@ -12,9 +12,9 @@ const doc = (urls: string[]) => documentFromBlockNote({ title: "T", content: JSO
 const reply = (body: Buffer | string) => new Response(new Uint8Array(Buffer.from(body)));
 const NAME_ONLY = "An image stored in Geekspace was exported by name only.";
 
-function loader(answer: (u: string) => Response | Promise<Response>) {
+function loader(answer: (u: string) => Response | Promise<Response>, canDecode = () => true) {
   const asked: { url: string; redirect?: string }[] = [];
-  const addImages = createImageLoader({ port: () => 3210, fetch: async (u: string, init?: { redirect?: string }) => { asked.push({ url: u, redirect: init?.redirect }); return answer(u); } });
+  const addImages = createImageLoader({ port: () => 3210, canDecode, fetch: async (u: string, init?: { redirect?: string }) => { asked.push({ url: u, redirect: init?.redirect }); return answer(u); } });
   return { addImages, asked };
 }
 
@@ -53,13 +53,31 @@ describe("loading pictures", () => {
     }
   });
 
+  it("names a cut-off picture of any kind, with a warning", async () => {
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 9, 0, 9]), Buffer.alloc(30)]);
+    const gif = Buffer.concat([Buffer.from("GIF89a"), Buffer.alloc(30, 1)]);
+    const webp = Buffer.concat([Buffer.from("RIFF\x99\0\0\0WEBPVP8X"), Buffer.alloc(14)]);
+    for (const bytes of [PNG.subarray(0, 24), PNG.subarray(0, PNG.length - 12), jpeg, gif, webp]) {
+      const out = await loader(() => reply(bytes)).addImages(doc([url(1)]));
+      expect(out.warnings).toEqual([NAME_ONLY]);
+      expect(writeHtml(out)).not.toContain("<img");
+    }
+    const whole = Buffer.concat([jpeg, Buffer.from([0xff, 0xd9])]);
+    expect((await loader(() => reply(whole)).addImages(doc([url(1)]))).warnings).toEqual([]);
+  });
+
+  it("names a picture that has the right shape but cannot be drawn", async () => {
+    const out = await loader(() => reply(PNG), () => false).addImages(doc([url(1)]));
+    expect(out.warnings).toEqual([NAME_ONLY]);
+  });
+
   it("believes the file's own bytes, not the server's label", async () => {
     const out = await loader(() => new Response(new Uint8Array(PNG), { headers: { "content-type": "text/html" } })).addImages(doc([url(1)]));
     expect(writeHtml(out)).toContain("data:image/png");
   });
 
   it("warns in Word about a picture kind Word cannot hold", async () => {
-    const webp = Buffer.concat([Buffer.from("RIFF\0\0\0\0WEBPVP8X"), Buffer.alloc(14)]);
+    const webp = Buffer.concat([Buffer.from("RIFF\x16\0\0\0WEBPVP8X"), Buffer.alloc(14)]);
     const out = await loader(() => reply(webp)).addImages(doc([url(1)]));
     expect(writeHtml(out)).toContain("data:image/webp");
     expect((await writeDocx(out)).warnings).toEqual(["A picture of a kind Word cannot hold was exported by name only."]);

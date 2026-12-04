@@ -10,7 +10,7 @@ beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "geekspace-export
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const para = (text: string) => JSON.stringify([{ type: "paragraph", content: text }]);
-function setup(over: { doc?: StoredDocument | null; choose?: string | null; platform?: NodeJS.Platform; rename?: typeof fs.promises.rename } = {}) {
+function setup(over: { doc?: StoredDocument | null; choose?: string | null; platform?: NodeJS.Platform; rename?: typeof fs.promises.rename; link?: typeof fs.promises.link } = {}) {
   const doc = over.doc === undefined ? { title: "My: page", content: para("hello") } : over.doc;
   const choose = over.choose === undefined ? path.join(dir, "out.md") : over.choose;
   const calls = { load: [] as ExportRequest[], dialog: [] as { defaultPath: string }[], shown: [] as string[], shared: [] as string[][] };
@@ -23,6 +23,7 @@ function setup(over: { doc?: StoredDocument | null; choose?: string | null; plat
     addImages: async (d) => d,
     platform: over.platform ?? "darwin",
     ...(over.rename && { rename: over.rename }),
+    ...(over.link && { link: over.link }),
   });
   return { service, calls };
 }
@@ -75,6 +76,19 @@ describe("saving", () => {
     await expect(setup({ choose, doc: { title: "T", content: para("second") } }).service.exportDocument(ask())).rejects.toThrow("already exists");
     expect(fs.readFileSync(path.join(dir, "notes.md"), "utf8")).toContain("hello");
     expect(fs.readdirSync(dir)).toEqual(["notes.md"]);
+  });
+
+  it("puts a new file in place in one step, and copies only where that is not possible", async () => {
+    const choose = path.join(dir, "notes");
+    const steps: string[] = [];
+    const link: typeof fs.promises.link = async (from, to) => { steps.push(fs.readFileSync(from, "utf8")); return fs.promises.link(from, to); };
+    await setup({ choose, link }).service.exportDocument(ask());
+    expect(steps).toEqual(["# My: page\n\nhello\n"]);
+    const noLinks: typeof fs.promises.link = async () => { throw Object.assign(new Error("no links"), { code: "ENOTSUP" }); };
+    const other = path.join(dir, "other");
+    await setup({ choose: other, link: noLinks }).service.exportDocument(ask());
+    await expect(setup({ choose: other, link: noLinks }).service.exportDocument(ask())).rejects.toThrow("already exists");
+    expect(fs.readdirSync(dir).sort()).toEqual(["notes.md", "other.md"]);
   });
 
   it("keeps the old file and removes its own when writing fails", async () => {
