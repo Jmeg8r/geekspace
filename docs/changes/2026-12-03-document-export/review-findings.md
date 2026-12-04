@@ -106,3 +106,5 @@ Round 1 at ec53e53: CLEAN. No findings.
 | 8 | 7e13520 | P2 | A meeting rename and a notes-page title edit can save out of order, so the older wins | James chose to fix it in this PR (stop rule 7): one ordered queue per meeting and notes page |
 | 9 | 3390bb7 | P2 | Leaving the page forgot a failed title (forgetIfDone ignored the error) | James chose to fix it here; fixed in the next commit |
 | 9 | 3390bb7 | P2 | A meeting that gains a notes page switches title queues while saves are outstanding, so they can land out of order | James chose to fix it here; fixed in the next commit |
+| 10 | da88b1d | P2 | A rename still on its way during a queue move can fail without the new queue knowing | Open: waiting for James (stop rule 7) |
+| 10 | da88b1d | P2 | Moved titles can go ahead of a save on its way, so one is dropped and one sent twice | Open: waiting for James (stop rule 7) |
