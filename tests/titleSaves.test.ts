@@ -162,5 +162,52 @@ describe("title saves", () => {
     expect(calls).toEqual(["A", "B"]);
     title.detach();
   });
+  // Codex review of PR 132, round 8: renaming a meeting renames its notes page, so their title
+  // saves share one queue and land in the order they were typed.
+  it("a meeting and its notes page save titles in the order they were typed", async () => {
+    const stored = { meeting: "", page: "" };
+    const calls: string[] = [];
+    let releaseA = () => {};
+    const renameMeeting = (value: string) => {
+      calls.push(`meeting:${value}`);
+      const apply = () => Object.assign(stored, { meeting: value, page: value });
+      if (value === "A") return new Promise<void>((resolve) => (releaseA = () => (apply(), resolve())));
+      apply();
+      return Promise.resolve();
+    };
+    const renamePage = async (value: string) => {
+      calls.push(`page:${value}`);
+      stored.page = value;
+    };
+    const meeting = trackTitleSaves("order-meeting", renameMeeting, 0, { group: "order-page" });
+    const page = trackTitleSaves("order-page", renamePage, 0);
+    meeting.set("A");
+    await vi.waitFor(() => expect(calls).toEqual(["meeting:A"]));
+    meeting.set("B");
+    page.set("C");
+    releaseA();
+    await expect(settleDocuments(["order-page", "order-meeting"])).resolves.toBeNull();
+    expect(calls).toEqual(["meeting:A", "meeting:B", "page:C"]);
+    expect(stored).toEqual({ meeting: "B", page: "C" });
+    meeting.detach();
+    page.detach();
+  });
+  it("a title typed again merges with its own waiting save, never with one on its way", async () => {
+    const calls: string[] = [];
+    let release = () => {};
+    const save = (value: string) => {
+      calls.push(value);
+      return value === "A" ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
+    };
+    const title = trackTitleSaves("merge", save, 0);
+    title.set("A");
+    await vi.waitFor(() => expect(calls).toEqual(["A"]));
+    title.set("AB");
+    title.set("ABC");
+    release();
+    await expect(settleDocument("merge")).resolves.toBeNull();
+    expect(calls).toEqual(["A", "ABC"]);
+    title.detach();
+  });
 });
 
