@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachDocumentSaves, settleDocument, settleDocuments } from "../src/lib/documentSaves";
-import { trackTitleSaves } from "../src/lib/titleSaves";
+import { titleWaiting, trackTitleSaves } from "../src/lib/titleSaves";
 
 // WHAT: a title's save is part of "save what is on screen first" (Codex review of PR 132, round 2):
 // a waiting title edit is sent now, and a failed one stops the export with a reason.
@@ -208,6 +208,35 @@ describe("title saves", () => {
     await expect(settleDocument("merge")).resolves.toBeNull();
     expect(calls).toEqual(["A", "ABC"]);
     title.detach();
+  });
+  // Codex review of PR 132, round 9.
+  it("a failed title is still reported after its page is left", async () => {
+    const title = trackTitleSaves("left-failed", async (): Promise<void> => { throw new Error("backend down"); }, 0);
+    title.set("Unsaved title");
+    title.detach();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(titleWaiting("left-failed")).toBe(true);
+    await expect(settleDocument("left-failed")).resolves.toMatch(/could not be saved/);
+  });
+  it("a meeting that gains a notes page keeps its old queue until it is empty", async () => {
+    const calls: string[] = [];
+    let releaseA = () => {};
+    const save = (value: string) => {
+      calls.push(value);
+      return value === "A" ? new Promise<void>((resolve) => (releaseA = resolve)) : Promise.resolve();
+    };
+    const before = trackTitleSaves("gain-meeting", save, 0);
+    before.set("A");
+    await vi.waitFor(() => expect(calls).toEqual(["A"]));
+    before.set("B");
+    before.detach();
+    const after = trackTitleSaves("gain-meeting", save, 0, { group: "gain-page" });
+    after.set("C");
+    const settling = settleDocument("gain-meeting");
+    releaseA();
+    await expect(settling).resolves.toBeNull();
+    expect(calls).toEqual(["A", "B", "C"]);
+    after.detach();
   });
 });
 
