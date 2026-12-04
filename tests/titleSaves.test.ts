@@ -143,5 +143,24 @@ describe("title saves", () => {
     meeting.detach();
     page.detach();
   });
+  it("a timer already set never sends a title that failed meanwhile", async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    let release = () => {};
+    const save = vi.fn((value: string) => {
+      calls.push(value);
+      if (value === "A") return new Promise<void>((resolve) => (release = resolve));
+      return Promise.reject(new Error("backend down"));
+    });
+    const title = trackTitleSaves("timer-failed", save, PAUSE_MS);
+    title.set("A");
+    await vi.advanceTimersByTimeAsync(PAUSE_MS);
+    title.set("B");
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(PAUSE_MS);
+    expect(calls).toEqual(["A", "B"]);
+    title.detach();
+  });
 });
 
