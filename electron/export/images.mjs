@@ -45,17 +45,32 @@ async function readCapped(response) {
   return Buffer.concat(chunks);
 }
 
+function pngIsWhole(bytes) {
+  for (let at = 8; at + 12 <= bytes.length; at += 12 + bytes.readUInt32BE(at)) {
+    if (bytes.toString("latin1", at + 4, at + 8) === "IEND") return true;
+  }
+  return false;
+}
+
+/** False when the file was cut off. A picture viewer may still show part of one, so this is checked too. */
+function isWhole(type, bytes) {
+  if (type === "png") return pngIsWhole(bytes);
+  if (type === "jpeg") return bytes.lastIndexOf(Buffer.from([0xff, 0xd9])) > 2;
+  if (type === "gif") return bytes.lastIndexOf(0x3b) > 13;
+  return bytes.readUInt32LE(4) + 8 <= bytes.length;
+}
+
 const everyBlock = (blocks) => blocks.flatMap((block) => [block, ...everyBlock(block.children)]);
 
-/** `port()` is Geekspace's own storage port. */
-export function createImageLoader({ port, fetch }) {
+/** `port()` is Geekspace's own storage port; `canDecode(type, bytes)` is whether it can be drawn. */
+export function createImageLoader({ port, fetch, canDecode }) {
   async function load(url) {
     try {
       const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(FETCH_MS) });
       if (!response.ok) return undefined;
       const data = await readCapped(response);
       const kind = sniff(data);
-      return kind && { ...kind, data };
+      return kind && isWhole(kind.type, data) && canDecode(kind.type, data) ? { ...kind, data } : undefined;
     } catch (err) {
       if (err instanceof LimitError) throw err;
       // The picture stays in the document by name, and the caller warns about it.

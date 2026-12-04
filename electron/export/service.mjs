@@ -11,6 +11,7 @@ const KINDS = ["page", "row"];
 const ID = /^[a-z0-9]{1,64}$/i;
 const MAX_TITLE = 1000;
 const MAX_REMEMBERED = 100;
+const NO_LINKS = ["ENOTSUP", "EOPNOTSUPP", "EPERM", "ENOSYS", "EISDIR"];
 const NO_PICTURES = "Pictures are not included in Markdown or text files.";
 
 const hasImage = (blocks) => blocks.some((b) => b.type === "image" || hasImage(b.children));
@@ -28,7 +29,7 @@ function withoutPictures(doc) {
   return { ...doc, warnings: hasImage(doc.blocks) ? [...warnings, NO_PICTURES] : warnings };
 }
 
-export function createExportService({ load, chooseFile, showInFolder, shareFile, writePdf, addImages, platform, rename = fs.promises.rename }) {
+export function createExportService({ load, chooseFile, showInFolder, shareFile, writePdf, addImages, platform, rename = fs.promises.rename, link = fs.promises.link }) {
   const made = new Map();
   const canShare = platform === "darwin";
 
@@ -58,13 +59,23 @@ export function createExportService({ load, chooseFile, showInFolder, shareFile,
     },
   };
 
+  /** Never replaces a file. A link appears all at once; some disks (exFAT) have none, so those copy. */
+  async function placeNew(temporary, target) {
+    try {
+      await link(temporary, target);
+    } catch (err) {
+      if (!NO_LINKS.includes(err?.code)) throw err;
+      await fs.promises.copyFile(temporary, target, fs.constants.COPYFILE_EXCL);
+    }
+  }
+
   /** A finished file appears all at once, or not at all. */
   async function write(target, data, mayReplace) {
     const temporary = path.join(path.dirname(target), `.geekspace-${randomUUID()}.tmp`);
     try {
       await fs.promises.writeFile(temporary, data, { mode: 0o600, flag: "wx" });
       if (mayReplace) await rename(temporary, target);
-      else await fs.promises.copyFile(temporary, target, fs.constants.COPYFILE_EXCL);
+      else await placeNew(temporary, target);
     } catch (err) {
       if (err?.code === "EEXIST") throw new Error(`${path.basename(target)} already exists. Choose another name.`, { cause: err });
       throw err;

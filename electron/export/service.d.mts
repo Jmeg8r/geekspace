@@ -25,6 +25,7 @@ export function createExportService(deps: {
   addImages: (doc: ExportDoc) => Promise<ExportDoc>;
   platform: NodeJS.Platform;
   rename?: typeof fs.promises.rename;
+  link?: typeof fs.promises.link;
 }): {
   exportDocument(request: ExportRequest): Promise<ExportResult>;
   reveal(args: { exportId: string }): void;
