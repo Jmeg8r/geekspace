@@ -1,5 +1,5 @@
-// WHAT: a page's or row's title edits, saved after a short pause, and settled with the rest of the
-// document before an export (Codex review of PR 132, rounds 2 and 3).
+// WHAT: a page's, row's or meeting's title edits, saved after a short pause, and settled with the
+// rest of the document before an export (Codex review of PR 132, rounds 2 to 6).
 // WHY its own tracker: titles save through their own mutation, apart from the editor's save queue,
 // so "save what is on screen first" could otherwise export an old title without a word. Like the
 // editor's queues, there is one per document for the life of the window: leaving a page must not
@@ -54,15 +54,19 @@ export function titleWaiting(documentId: string): boolean {
   return Boolean(entry && (entry.wanted !== null || entry.running));
 }
 
-/** Saves what is waiting, trying a failed title once more. Resolves to why it is not saved, or null. */
+/**
+ * Sends a title typed but not yet sent, and waits for a save on its way. Resolves to why the
+ * newest title is not saved, or null. A failed title is reported, never sent again on its own:
+ * a newer title saved since, here or on a linked meeting or notes page, would be overwritten
+ * (Codex review of PR 132, round 6). Typing it again sends it.
+ */
 export async function settleTitle(documentId: string): Promise<string | null> {
   const entry = entries.get(documentId);
   if (!entry) return null;
-  // Let a save on its way finish, then send what is waiting: a title typed since, or one that
-  // failed earlier, which gets this one more try.
   if (entry.running) await entry.running;
-  if (entry.wanted !== null) await drain(entry);
-  const problem = entry.wanted === null ? null : `Your latest title could not be saved: ${entry.error ?? "it is still saving"}`;
+  if (entry.wanted !== null && entry.error === null) await drain(entry);
+  const problem =
+    entry.wanted === null ? null : `Your latest title could not be saved: ${entry.error ?? "it is still saving"}. Type the title again.`;
   forgetIfDone(documentId, entry);
   return problem;
 }
@@ -79,12 +83,12 @@ export function trackTitleSaves(documentId: string, save: (title: string) => Pro
       if (entry.timer) clearTimeout(entry.timer);
       entry.timer = setTimeout(() => void drain(entry), pauseMs);
     },
-    /** Sends what is waiting now. */
-    flush: () => void drain(entry),
+    /** Sends what is waiting now; a failed title waits to be typed again. */
+    flush: () => void (entry.error === null && drain(entry)),
     /** Sends what is waiting. Until it is saved, an export of this document still asks about it. */
     detach() {
       entry.mounts -= 1;
-      void drain(entry).then(() => forgetIfDone(documentId, entry));
+      void (entry.error === null ? drain(entry) : Promise.resolve()).then(() => forgetIfDone(documentId, entry));
     },
   };
 }

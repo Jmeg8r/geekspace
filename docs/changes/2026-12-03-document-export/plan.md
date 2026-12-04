@@ -126,3 +126,5 @@ Share surfaces; opened Word and PDF files on both systems.
   never saved before; it now is.
 - Codex round 5 on step 7, design change (stop rule 6): an export settles one list of documents under one time
   limit and repeats until all are quiet. A notes page brings its meeting into the list, and a meeting its notes page.
+- Codex round 6 on step 7, design change: a failed title is reported and never sent again on its own, because a
+  meeting rename also renames its notes page and a retry could overwrite a newer title. Typing it again sends it.
