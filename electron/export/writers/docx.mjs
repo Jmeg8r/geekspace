@@ -44,10 +44,14 @@ function textRuns(run, extra = {}) {
     }),
     ...extra,
   };
-  return clean(run.text).split(/\r\n|\r|\n/).map((line, i) => {
-    const children = line.split("\t").flatMap((piece, n) => (n === 0 ? [piece] : [new Tab(), piece]));
-    return new TextRun({ ...style, ...(i > 0 && { break: 1 }), children });
-  });
+  // `text`, never a string in `children`: there the library turns some words ("CURRENT",
+  // "SECTION") into page numbers. So a tab is a run of its own.
+  return clean(run.text).split(/\r\n|\r|\n/).flatMap((line, i) =>
+    line.split("\t").flatMap((text, n) => {
+      const piece = new TextRun({ ...style, ...(i > 0 && n === 0 && { break: 1 }), text });
+      return n === 0 ? [piece] : [new TextRun({ ...style, children: [new Tab()] }), piece];
+    })
+  );
 }
 
 /** Words and links in order; a link made of several styled pieces stays one link. */
