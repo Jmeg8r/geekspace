@@ -69,3 +69,17 @@ Found by CI, not by Codex: a step 3 test allowed only 50 ms and failed on a busy
 
 Not caused by this change: `dayRecorderSupervisor.test.ts`, "waits for the final segment's row
 before a clean stop returns", failed in 1 of 12 full local runs made two at a time.
+
+## PR 130 (step 5: Meetings, Docs, Knowledge)
+| Round | Commit | Level | Finding | Outcome |
+|---|---|---|---|---|
+| 1 | dd9d5ac | P2 | A 14 KB Markdown table used about 1 GB of memory | Fixed 97c4561: cells, list items and characters are limited before they are built |
+| 1 | dd9d5ac | P2 | An answer asked after an empty search could not be exported | Fixed 97c4561 |
+| 1 | dd9d5ac | P2 | Entities in link addresses were not decoded | Fixed 97c4561 |
+| 2 | 97c4561 | P2 | The time limit could not stop slow block parsing | Fixed 8261e8c: parsing runs on a worker that is stopped |
+| 2 | 97c4561 | P2 | Later paragraphs of a quotation left the quotation | Fixed 8261e8c: each is its own quote; other kinds warn |
+| 2 | 97c4561 | P3 | Named entities such as `&eacute;` stayed as text | Fixed 8261e8c with `entities` |
+| 3 | 8261e8c | - | CLEAN | Merged |
+
+Noticed, not changed: the Docs viewer treats any type containing "xml" as text, which includes Word, Excel and
+PowerPoint files, so it shows their raw bytes. The generated notes line gives its time in the backend's time zone.
