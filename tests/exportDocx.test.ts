@@ -1,12 +1,12 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { JSDOM } from "jsdom";
 import { documentFromBlockNote } from "../electron/export/model.mjs";
 import { writeDocx } from "../electron/export/writers/docx.mjs";
 import { ALL_BLOCKS } from "./exportFixture";
 
 // WHAT: the Word file's real XML: structure, header and Word's own limits (spec R3, R4).
-const parser = new (new JSDOM("").window.DOMParser)();
+const parser = new DOMParser();
 
 async function word(blocks: object[], header: string[] = [], title = "My page") {
   const out = await writeDocx(documentFromBlockNote({ title, content: JSON.stringify(blocks), header }));
@@ -87,17 +87,17 @@ describe("Word numbering", () => {
   const item = (content: string, start?: number) => ({ type: "numberedListItem", ...(start !== undefined && { props: { start } }), content });
 
   it("gives each list its own count and start", async () => {
-    const w = await word([item("a", 3), item("b"), { type: "paragraph", content: "gap" }, item("c"), item("d", 3)]);
+    const w = await word([item("item-a", 3), item("item-b"), { type: "paragraph", content: "gap" }, item("item-c"), item("item-d", 3)]);
     const id = (t: string) => w.attr(w.find(t), "w:numId");
-    expect(id("a")).toBe(id("b"));
-    expect(new Set([id("a"), id("c"), id("d")]).size).toBe(3);
+    expect(id("item-a")).toBe(id("item-b"));
+    expect(new Set([id("item-a"), id("item-c"), id("item-d")]).size).toBe(3);
     const numbering = w.read("word/numbering.xml");
     const start = (t: string) => {
       const num = w.all(numbering, "w:num").filter((n) => n.getAttribute("w:numId") === id(t));
       expect(num).toHaveLength(1);
       return w.attr(num[0], "w:startOverride");
     };
-    expect([start("a"), start("c"), start("d")]).toEqual(["3", "1", "3"]);
+    expect([start("item-a"), start("item-c"), start("item-d")]).toEqual(["3", "1", "3"]);
   });
 
   it("restarts nested lists under each item", async () => {
@@ -117,7 +117,7 @@ describe("Word numbering", () => {
 
 describe("Word tables", () => {
   const table = (rows: object[], headerRows = 0) => ({ type: "table", content: { type: "tableContent", headerRows, rows } });
-  const cell = (content: string, props: object = {}) => ({ type: "tableCell", props, content });
+  const cell = (content: string, props: { colspan?: number; rowspan?: number } = {}) => ({ type: "tableCell", props, content });
 
   it("marks header rows and merges cells both ways", async () => {
     const w = await word([table([{ cells: [cell("wide", { colspan: 2 }), "c"] }, { cells: [cell("tall", { rowspan: 2 }), "e", "f"] }, { cells: ["h", "i"] }], 1)]);
@@ -135,7 +135,8 @@ describe("Word tables", () => {
   it("fills short and empty rows, which Word cannot open", async () => {
     const w = await word([table([{ cells: ["a", "b"] }, { cells: ["c"] }, { cells: [] }])]);
     expect(w.all(w.document, "w:tr").map((r) => w.all(r, "w:tc").length)).toEqual([2, 2, 2]);
-    expect((await word([table([]), table([{ cells: [] }])])).all(w.document, "w:tbl")).toHaveLength(1);
+    const empty = await word([table([]), table([{ cells: [] }])]);
+    expect(empty.all(empty.document, "w:tbl")).toHaveLength(0);
   });
 
   it("writes a table over Word's 63 columns as lines, with a warning", async () => {

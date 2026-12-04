@@ -207,3 +207,33 @@ export function tableGrid(rows) {
   const width = Math.max(0, ...grid.map((line) => line.length));
   return grid.map((line) => Array.from({ length: width }, (_, x) => line[x] ?? []));
 }
+
+/** A table as rows of cells that line up, for formats with merged cells: `merge` is "start" on a
+ * tall cell and "continue" on the cells under it. Gaps become empty cells. */
+export function tableCells(rows) {
+  const width = tableGrid(rows).reduce((most, line) => Math.max(most, line.length), 0);
+  // above[x]: the tall cell that starts at column x and still covers rows below.
+  let above = [];
+  return rows.map((cells) => {
+    const line = [];
+    const below = [];
+    const queue = [...cells];
+    for (let x = 0; x < width; ) {
+      const tall = above[x];
+      if (tall) {
+        line.push({ runs: [], colspan: tall.colspan, merge: "continue" });
+        if (tall.left > 1) below[x] = { ...tall, left: tall.left - 1 };
+        x += tall.colspan;
+        continue;
+      }
+      const cell = queue.shift() ?? { runs: [], colspan: 1, rowspan: 1 };
+      let colspan = 1;
+      while (colspan < cell.colspan && x + colspan < width && !above[x + colspan]) colspan += 1;
+      line.push({ runs: cell.runs, colspan, ...(cell.rowspan > 1 && { merge: "start" }) });
+      if (cell.rowspan > 1) below[x] = { colspan, left: cell.rowspan - 1 };
+      x += colspan;
+    }
+    above = below;
+    return line;
+  });
+}

@@ -70,3 +70,7 @@ Share surfaces; opened Word and PDF files on both systems.
 - File names are also held to 200 UTF-8 bytes: 120 Chinese characters is 360 bytes and APFS allows 255.
 - A table whose merged cells could cover over 100,000 positions is refused, so it cannot freeze the app.
 - Until image loading lands (step 4), an image is exported by name, with a warning.
+- Word: `docx` is pinned to 9.16.0 (released 2026-11-19; OSV lists nothing for it). `fflate` is a
+  test-only package that unzips the result.
+- Word's own limits: over 63 columns becomes lines of text, over 9 levels flattens (both warn); a
+  link over 2,000 characters or a list number over 32,767 is written as text.
