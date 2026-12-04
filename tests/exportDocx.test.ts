@@ -107,6 +107,11 @@ describe("Word numbering", () => {
     expect(w.attr(w.find("x1"), "w:ind", "w:left")).toBe("1440");
   });
 
+  it("counts on from a start below zero, as text", async () => {
+    const w = await word([item("item-a", -1), item("item-b"), item("item-c")]);
+    expect(["item-a", "item-b", "item-c"].map((t) => w.textOf(w.find(t)))).toEqual(["-1. item-a", "0. item-b", "1. item-c"]);
+  });
+
   it("writes a number Word cannot count to (over 32767) as text", async () => {
     const w = await word([item("big", 32768), { type: "paragraph", content: "gap" }, item("neg", -1), { type: "paragraph", content: "gap" }, item("fits", 32767)]);
     expect(w.textOf(w.find("big"))).toBe("32768. big");
@@ -139,6 +144,15 @@ describe("Word tables", () => {
     expect(empty.all(empty.document, "w:tbl")).toHaveLength(0);
   });
 
+  it("keeps every cell when merged cells collide", async () => {
+    const at = (text: string, colspan: number, rowspan: number) => cell(text, { colspan, rowspan });
+    const rows = [{ cells: [at("A", 1, 1), at("B", 1, 2)] }, { cells: [at("C", 4, 1), at("D", 1, 2)] }, { cells: [at("E", 2, 1), at("F", 3, 1), at("G", 1, 1)] }];
+    const w = await word([table(rows)]);
+    expect(w.all(w.document, "w:tc").map((c) => w.textOf(c)).join("")).toBe("ABCDEFG");
+    const spans = w.all(w.document, "w:tr").map((r) => w.all(r, "w:tc").reduce((sum, c) => sum + Number(w.attr(c, "w:gridSpan") ?? 1), 0));
+    expect(new Set(spans).size).toBe(1);
+  });
+
   it("writes a table over Word's 63 columns as lines, with a warning", async () => {
     const wide = (n: number) => [table([{ cells: Array.from({ length: n }, (_, i) => `c${i}`) }])];
     const fits = await word(wide(63));
@@ -166,6 +180,16 @@ describe("Word safety", () => {
     expect(w.textOf(w.find("t<x>"))).toBe("t<x>");
     w.read("docProps/core.xml");
   });
+
+  it("keeps a replacement mark that is really in the text", async () => {
+    const w = await word([{ type: "paragraph", content: "before \ufffd after" }]);
+    expect(w.textOf(w.find("before"))).toBe("before \ufffd after");
+  });
+
+  it("exports a paragraph of 130000 lines", async () => {
+    const w = await writeDocx(documentFromBlockNote({ title: "T", content: JSON.stringify([{ type: "paragraph", content: "x\n".repeat(130_000) }]) }));
+    expect(w.data.length).toBeGreaterThan(0);
+  }, 60_000);
 
   it("keeps line breaks, tabs and spaces", async () => {
     const w = await word([{ type: "paragraph", content: "a\n\tb  c" }, { type: "codeBlock", content: "x\n  y" }]);
