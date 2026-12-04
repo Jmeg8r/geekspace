@@ -18,10 +18,14 @@ type Entry = {
 
 const entries = new Map<string, Entry>();
 
-/** Saves until nothing newer is waiting. A failure stops it; a newer title typed meanwhile is tried next. */
+/**
+ * Saves until nothing newer is waiting. A failure stops it; a newer title typed meanwhile is tried
+ * next. A title that failed is never sent from here: only typing again (set) clears the failure.
+ */
 function drain(entry: Entry): Promise<void> {
   if (entry.timer) clearTimeout(entry.timer);
   entry.timer = null;
+  if (entry.error !== null) return entry.running ?? Promise.resolve();
   entry.running ??= (async () => {
     while (entry.wanted !== null) {
       const title = entry.wanted;
@@ -64,7 +68,7 @@ export async function settleTitle(documentId: string): Promise<string | null> {
   const entry = entries.get(documentId);
   if (!entry) return null;
   if (entry.running) await entry.running;
-  if (entry.wanted !== null && entry.error === null) await drain(entry);
+  if (entry.wanted !== null) await drain(entry);
   const problem =
     entry.wanted === null ? null : `Your latest title could not be saved: ${entry.error ?? "it is still saving"}. Type the title again.`;
   forgetIfDone(documentId, entry);
@@ -84,11 +88,11 @@ export function trackTitleSaves(documentId: string, save: (title: string) => Pro
       entry.timer = setTimeout(() => void drain(entry), pauseMs);
     },
     /** Sends what is waiting now; a failed title waits to be typed again. */
-    flush: () => void (entry.error === null && drain(entry)),
+    flush: () => void drain(entry),
     /** Sends what is waiting. Until it is saved, an export of this document still asks about it. */
     detach() {
       entry.mounts -= 1;
-      void (entry.error === null ? drain(entry) : Promise.resolve()).then(() => forgetIfDone(documentId, entry));
+      void drain(entry).then(() => forgetIfDone(documentId, entry));
     },
   };
 }

@@ -128,3 +128,5 @@ Share surfaces; opened Word and PDF files on both systems.
   limit and repeats until all are quiet. A notes page brings its meeting into the list, and a meeting its notes page.
 - Codex round 6 on step 7, design change: a failed title is reported and never sent again on its own, because a
   meeting rename also renames its notes page and a retry could overwrite a newer title. Typing it again sends it.
+- Codex round 7 on step 7: the no-resend rule lives in the one function that sends titles, so a timer already set
+  cannot resend a failed title.
