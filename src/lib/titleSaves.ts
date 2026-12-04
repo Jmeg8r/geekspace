@@ -16,6 +16,8 @@ type Group = {
   /** Why a title failed. Nothing more is sent until a title is typed again. */
   error: string | null;
   running: Promise<void> | null;
+  /** A save still on its way in the group these titles came from; nothing here is sent before it lands. */
+  after: Promise<void> | null;
   timer: ReturnType<typeof setTimeout> | null;
   mounts: number;
 };
@@ -36,6 +38,11 @@ function drain(group: Group): Promise<void> {
   group.timer = null;
   if (group.error !== null) return group.running ?? Promise.resolve();
   group.running ??= (async () => {
+    if (group.after) {
+      const earlier = group.after;
+      group.after = null;
+      await earlier;
+    }
     while (group.queue.length > 0 && group.error === null) {
       const item = group.queue[0];
       group.sending = item;
@@ -58,7 +65,8 @@ function drain(group: Group): Promise<void> {
 }
 
 function forgetIfDone(key: string, group: Group) {
-  if (group.mounts > 0 || group.queue.length > 0 || group.running || groups.get(key) !== group) return;
+  // A failure is kept until a title is typed again (Codex review of PR 132, round 9).
+  if (group.mounts > 0 || group.queue.length > 0 || group.running || group.after || group.error !== null || groups.get(key) !== group) return;
   groups.delete(key);
   for (const [documentId, linked] of groupOf) if (linked === key) groupOf.delete(documentId);
 }
@@ -66,7 +74,7 @@ function forgetIfDone(key: string, group: Group) {
 /** True while a title of this document's group is typed, saving, or failed. */
 export function titleWaiting(documentId: string): boolean {
   const group = groupFor(documentId);
-  return Boolean(group && (group.queue.length > 0 || group.running || group.error !== null));
+  return Boolean(group && (group.queue.length > 0 || group.running || group.after || group.error !== null));
 }
 
 /**
@@ -85,10 +93,31 @@ export async function settleTitle(documentId: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * A document moving to another group (a meeting that gained a notes page) brings what it has not
+ * saved: waiting titles go first, a save on its way lands first, and a failure is still reported
+ * (Codex review of PR 132, round 9).
+ */
+function moveTitles(documentId: string, key: string, to: Group) {
+  const fromKey = groupOf.get(documentId);
+  const from = fromKey === undefined || fromKey === key ? undefined : groups.get(fromKey);
+  if (!fromKey || !from) return;
+  const waiting = from.queue.filter((item) => item !== from.sending);
+  from.queue = from.queue.filter((item) => item === from.sending);
+  to.queue.unshift(...waiting);
+  to.error ??= from.error;
+  from.error = null;
+  if (from.running) to.after = Promise.all([to.after, from.running]).then(() => {});
+  if (from.timer) clearTimeout(from.timer);
+  from.timer = null;
+  forgetIfDone(fromKey, from);
+}
+
 /** `group` links this document's titles to another's queue (a meeting to its notes page). */
 export function trackTitleSaves(documentId: string, save: Save, pauseMs: number, { group: key = documentId } = {}) {
-  const group: Group = groups.get(key) ?? { queue: [], sending: null, error: null, running: null, timer: null, mounts: 0 };
+  const group: Group = groups.get(key) ?? { queue: [], sending: null, error: null, running: null, after: null, timer: null, mounts: 0 };
   groups.set(key, group);
+  moveTitles(documentId, key, group);
   groupOf.set(documentId, key);
   group.mounts += 1;
   const from = Symbol(documentId);

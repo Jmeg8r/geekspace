@@ -132,3 +132,5 @@ Share surfaces; opened Word and PDF files on both systems.
   cannot resend a failed title.
 - Codex round 8 on step 7 (James chose to fix it in this PR): a meeting's title saves share its notes page's queue,
   so titles land in the order typed. Typing again merges with its own waiting save, never one on its way.
+- Codex round 9 on step 7 (James chose to fix it here): a failed title is kept until typed again, and a meeting
+  that gains a notes page moves its waiting titles to the front of that queue, after any save still on its way.
