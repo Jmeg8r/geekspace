@@ -37,9 +37,16 @@ export function createSettleBridge({ send, timeoutMs }) {
   };
 }
 
-/** The documents whose edits an export of { kind, id } waits for: a meeting's own title and its notes page. */
+/**
+ * The documents whose edits an export of { kind, id } waits for. A meeting and its notes page go
+ * together either way: renaming a meeting renames its notes page.
+ */
 export async function documentsToSettle({ kind, id }, query) {
-  if (kind === "page" || kind === "row") return [id];
+  if (kind === "row") return [id];
+  if (kind === "page") {
+    const meeting = await query("meetings:getByPage", { pageId: id });
+    return meeting ? [id, meeting.meetingId] : [id];
+  }
   if (kind !== "meeting") return []; // An upload is never edited here.
   const meeting = await query("meetings:get", { meetingId: id });
   return meeting?.pageId ? [id, meeting.pageId] : [id];

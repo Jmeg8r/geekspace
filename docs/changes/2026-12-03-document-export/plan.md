@@ -124,3 +124,5 @@ Share surfaces; opened Word and PDF files on both systems.
   database tables are tracked too, and a meeting export settles the meeting and its notes page. Continued past
   round 4 because each fix is small and clear (stop rule 6). A meeting renamed just before leaving its page was
   never saved before; it now is.
+- Codex round 5 on step 7, design change (stop rule 6): an export settles one list of documents under one time
+  limit and repeats until all are quiet. A notes page brings its meeting into the list, and a meeting its notes page.

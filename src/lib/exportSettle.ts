@@ -1,6 +1,6 @@
 // WHAT: the window's side of "save what is on screen first" before ARCHITECT exports
-// (electron/export/settle.mjs). It saves each document and answers with the first problem.
-import { settleDocument } from "./documentSaves";
+// (electron/export/settle.mjs). It saves the documents and answers with the first problem.
+import { settleDocuments } from "./documentSaves";
 
 type SettleRequest = { requestId: string; documentIds: string[] };
 type SettleBridge = {
@@ -10,12 +10,9 @@ type SettleBridge = {
 
 export function answerSettleRequests(bridge: SettleBridge): () => void {
   return bridge.onSettle(async ({ requestId, documentIds }) => {
-    let problem: string | null = null;
+    let problem: string | null;
     try {
-      for (const id of documentIds) {
-        problem = await settleDocument(id);
-        if (problem) break;
-      }
+      problem = await settleDocuments(documentIds);
     } catch (err) {
       problem = `Your latest edits could not be checked: ${String(err)}`;
     }
