@@ -132,6 +132,13 @@ describe("an uploaded file", () => {
     await expect(setup({}).load({ kind: "doc", id: "d1" })).rejects.toThrow("could not be found");
     await expect(doc("a.txt", "text/plain", "", { url: null }).load({ kind: "doc", id: "d1" })).rejects.toThrow("no longer stored");
   });
+  it("that cannot be fetched says so", async () => {
+    const refused = doc("a.txt", "text/plain");
+    refused.fetchStored.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(refused.load({ kind: "doc", id: "d1" })).rejects.toThrow("could not be read from Geekspace's storage");
+    refused.fetchStored.mockResolvedValueOnce(new Response("", { status: 404 }));
+    await expect(refused.load({ kind: "doc", id: "d1" })).rejects.toThrow("HTTP 404");
+  });
   it("gives its original by name and bytes, whatever kind it is", async () => {
     const bytes = Uint8Array.of(0, 255, 1);
     const original = await doc("a.docx", "application/pdf", bytes).original("d1");

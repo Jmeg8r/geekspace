@@ -66,7 +66,12 @@ export function createLoader(query, { fetchStored, timeZone }) {
   }
 
   async function stored(url) {
-    const response = await fetchStored(url);
+    let response;
+    try {
+      response = await fetchStored(url);
+    } catch (err) {
+      throw new Error("This file could not be read from Geekspace's storage.", { cause: err });
+    }
     if (!response.ok) throw new Error(`This file could not be read (HTTP ${response.status}).`);
     return response;
   }
