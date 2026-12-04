@@ -114,6 +114,38 @@ describe("limits", () => {
     expect((await loader(() => reply(size(max))).addImages(doc([url(1)]))).warnings).toEqual([]);
     await expect(loader(() => reply(size(max + 1))).addImages(doc([url(1)]))).rejects.toThrow("over 10 MB");
   });
+  it("refuses a picture over 50 megapixels, before anything draws it, whatever its kind", async () => {
+    const png = (w: number, h: number) => { const b = Buffer.from(PNG); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
+    const gif = (w: number, h: number) => { const b = Buffer.concat([Buffer.from("GIF89a"), Buffer.alloc(30), Buffer.from(";")]); b.writeUInt16LE(w, 6); b.writeUInt16LE(h, 8); return b; };
+    const jpeg = (w: number, h: number) => Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, ...Array(30).fill(0), 0xff, 0xd9]);
+    const webp = (w: number, h: number) => { const b = Buffer.concat([Buffer.from("RIFF\x16\0\0\0WEBPVP8X"), Buffer.alloc(14)]); b.writeUIntLE(w - 1, 24, 3); b.writeUIntLE(h - 1, 27, 3); return b; };
+    for (const make of [png, gif, jpeg, webp]) {
+      let drawn = 0;
+      const draw = () => { drawn += 1; return true; };
+      expect((await loader(() => reply(make(10_000, 5000)), draw).addImages(doc([url(1)]))).warnings).toEqual([]);
+      expect(drawn).toBe(1);
+      await expect(loader(() => reply(make(10_000, 5001)), draw).addImages(doc([url(1)]))).rejects.toThrow("over 50 megapixels");
+      expect(drawn).toBe(1);
+    }
+  });
+  it("refuses over 200 megapixels in all, counting every copy", async () => {
+    const big = Buffer.from(PNG);
+    big.writeUInt32BE(10_000, 16);
+    big.writeUInt32BE(5000, 20);
+    const copies = (n: number) => doc(Array.from({ length: n }, () => url(1)));
+    expect((await loader(() => reply(big)).addImages(copies(4))).warnings).toEqual([]);
+    await expect(loader(() => reply(big)).addImages(copies(5))).rejects.toThrow("over 200 megapixels");
+  });
+  it("reads the size of each WebP kind, and names one it cannot read", async () => {
+    const head = (kind: string, rest: number[]) => Buffer.concat([Buffer.from(`RIFF\x16\0\0\0WEBP${kind}`), Buffer.from([0, 0, 0, 0, ...rest, ...Array(10 - rest.length).fill(0)])]);
+    const lossy = head("VP8 ", [0, 0, 0, 0x9d, 0x01, 0x2a, 3, 0, 4, 0]);
+    const lossless = head("VP8L", [0x2f, 2, 0xc0, 0, 0]);
+    for (const bytes of [lossy, lossless]) {
+      const out = await loader(() => reply(bytes)).addImages(doc([url(1)]));
+      expect(out.blocks[0]).toMatchObject({ picture: { type: "webp", width: 3, height: 4 } });
+    }
+    expect((await loader(() => reply(head("XXXX", []))).addImages(doc([url(1)]))).warnings).toEqual([NAME_ONLY]);
+  });
   it("refuses over 100 MB of pictures in all", async () => {
     const nine = Buffer.concat([PNG, Buffer.alloc(9 * 1024 * 1024)]);
     await expect(loader(() => reply(nine)).addImages(doc(Array.from({ length: 12 }, (_, i) => url(i))))).rejects.toThrow("over 100 MB");
