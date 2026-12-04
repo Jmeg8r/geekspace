@@ -5,6 +5,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { createImageDecoder } from "./imageDecoder.mjs";
 import { createImageLoader } from "./images.mjs";
+import { isLocalStorageUrl } from "../desktopSafety.mjs";
 import { createExportService } from "./service.mjs";
 import { createLoader } from "./sources.mjs";
 import { createPdfWriter } from "./writers/pdf.mjs";
@@ -20,10 +21,19 @@ export function registerExportIpc({ handle, convexUrl, appWindow }) {
     client ??= new ConvexHttpClient(convexUrl(), { logger: false });
     return client.query(makeFunctionReference(name), args);
   };
+  const port = () => Number(new URL(convexUrl()).port);
+  // Redirects are refused, so a file is only ever read from Geekspace's own storage.
+  const fetchStored = (url) => {
+    if (!isLocalStorageUrl(url, port())) throw new Error("Only files from Geekspace's own storage can be saved.");
+    return fetch(url, { redirect: "error" });
+  };
+  const { load, original } = createLoader(query, { fetchStored });
   const service = createExportService({
-    load: createLoader(query),
-    async chooseFile({ defaultPath, format }) {
-      const options = { defaultPath, filters: [{ name: FORMAT_NAMES[format], extensions: [format] }] };
+    load,
+    original,
+    async chooseFile({ defaultPath, format, extension }) {
+      const filters = extension ? [{ name: FORMAT_NAMES[format] ?? "Original file", extensions: [extension] }] : [];
+      const options = { defaultPath, filters };
       const window = appWindow();
       const { canceled, filePath } = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
       return canceled || !filePath ? null : filePath;
@@ -31,7 +41,7 @@ export function registerExportIpc({ handle, convexUrl, appWindow }) {
     showInFolder: (file) => shell.showItemInFolder(file),
     shareFile: (file) => new ShareMenu({ filePaths: [file] }).popup({ window: appWindow() }),
     writePdf: pdf.writePdf,
-    addImages: createImageLoader({ port: () => Number(new URL(convexUrl()).port), canDecode: decoder.canDecode, fetch: (url, init) => fetch(url, init) }),
+    addImages: createImageLoader({ port, canDecode: decoder.canDecode, fetch: (url, init) => fetch(url, init) }),
     platform: process.platform,
   });
   handle("gs:export:save", (args) => service.exportDocument(args));

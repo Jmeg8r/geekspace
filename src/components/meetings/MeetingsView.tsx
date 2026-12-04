@@ -27,6 +27,7 @@ import {
   type MeetingToolStatus,
 } from "../../lib/meetingsBridge";
 import { Modal } from "../common/Modal";
+import { ShareMenu } from "../common/ShareMenu";
 
 const MEETING_TYPES: Array<{ id: string; label: string }> = [
   { id: "general", label: "General" },
@@ -426,6 +427,11 @@ function MeetingDetail({ meetingId, onBack }: { meetingId: Id<"meetings">; onBac
               saveTitle(meetingId, e.target.value);
             }}
             className="w-full flex-1 bg-transparent text-[26px] font-extrabold tracking-tight outline-none"
+          />
+          <ShareMenu
+            source={{ kind: "meeting", id: meetingId }}
+            settle={meeting.pageId}
+            title={() => title ?? meeting.title}
           />
           <button
             title="Delete meeting (notes page stays)"

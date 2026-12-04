@@ -1,15 +1,26 @@
 // WHAT: Typed renderer wrapper for the Share IPC bridge (electron/export/).
+import { uploadKind } from "../../electron/export/docKinds.mjs";
+import type { KnowledgeExport } from "../../electron/export/knowledge.mjs";
 import type { ExportRequest, ExportResult } from "../../electron/export/service.mjs";
 
 export type ExportFormat = ExportRequest["format"];
-export type ExportSource = Pick<ExportRequest, "kind" | "id">;
+export type ExportSource =
+  | { kind: "page" | "row" | "meeting" | "doc"; id: string }
+  | { kind: "knowledge"; knowledge: KnowledgeExport };
+export type FormatChoice = { format: ExportFormat; label: string };
 
-export const FORMATS: { format: ExportFormat; label: string }[] = [
+export const FORMATS: FormatChoice[] = [
   { format: "docx", label: "Word" },
   { format: "pdf", label: "PDF" },
   { format: "md", label: "Markdown" },
   { format: "html", label: "Web page (HTML)" },
   { format: "txt", label: "Plain text" },
+];
+
+/** Text uploads can be converted; every upload can be saved as it is. */
+export const uploadFormats = (name: string, mime: string): FormatChoice[] => [
+  ...(uploadKind(name, mime) ? FORMATS : []),
+  { format: "original", label: "Original file" },
 ];
 
 type IpcResult<T> = { ok: true; data: T } | { ok: false; error: string };

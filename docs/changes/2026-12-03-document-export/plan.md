@@ -85,3 +85,17 @@ Share surfaces; opened Word and PDF files on both systems.
 - Step 4 was tried with the real button, preload, IPC and writers in Electron against a stand-in
   backend, with the Save dialog answered by the test. The real dialog and share sheet are checked in E10.
 - A picture stops at 50 megapixels and all pictures at 200, so a small file cannot unpack into a huge one.
+- Step 5: `marked` 18.2.1 (released 2026-11-16, MIT, no dependencies; OSV lists nothing for it) reads uploaded Markdown.
+- Which uploads are text is an exact list: a Word file's type contains "xml", so the Docs viewer's loose match would
+  call it text. Plain text becomes paragraphs; CSV, JSON, HTML and code keep their exact text in one block.
+- A text upload that is not UTF-8 is refused and says to save the original. Over 20,000 characters in one stretch of
+  Markdown loses its formatting (with a warning), because the parser's time grows with the square of the length.
+- The generated notes line is compared with one the backend rebuilds, because the backend wrote it in its own time
+  zone. The header shows this computer's time zone.
+- An original is streamed and has no size limit. A Knowledge result exports the snippet on screen, not the article.
+- Uploaded Markdown and Knowledge answers stop at 1,000,000 characters and 10,000 list items or table cells: a 14 KB
+  table was measured using about 1 GB before this limit. They are read on a worker thread that is stopped after 5
+  seconds, because the parser cannot be interrupted. A worker was seen starting from a packed app (asar) with Electron.
+- `entities` 8.1.0 (released 2026-09-07, BSD-2-Clause, no dependencies; OSV lists nothing for it) decodes `&eacute;` and
+  the like. It was already installed for tests through jsdom.
+- A quoted list, table, heading or code is exported outside the quotation, with a warning: the editor's quote holds words only.

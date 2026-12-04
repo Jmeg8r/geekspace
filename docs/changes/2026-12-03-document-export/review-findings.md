@@ -51,3 +51,21 @@ Round 2 was clean at 4cad745.
 | Round | Problem | Level |
 |---|---|---|
 | 1 | Each PDF kept its session and full text in memory until the app closed | P2 |
+
+# Review findings: PR 129 (step 4)
+
+Codex found 5 problems over six rounds. All were fixed before merge, each with a test that failed
+first. Round 4 timed out and was not counted. Round 6 was clean at 36b6cfe.
+
+| Round | Problem | Level |
+|---|---|---|
+| 1 | Copies of one picture got around the size limits | P2 |
+| 2 | A crash could leave a half-written file | P2 |
+| 2 | A damaged picture was added with no warning | P2 |
+| 3 | A small file could unpack into a huge picture | P2 |
+| 5 | A broken GIF or WebP was added with no warning | P2 |
+
+Found by CI, not by Codex: a step 3 test allowed only 50 ms and failed on a busy machine.
+
+Not caused by this change: `dayRecorderSupervisor.test.ts`, "waits for the final segment's row
+before a clean stop returns", failed in 1 of 12 full local runs made two at a time.

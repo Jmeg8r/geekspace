@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, Loader2, Search, Sparkles } from "lucide-react";
+import { ShareMenu } from "../common/ShareMenu";
 import { useUI } from "../../state/ui";
 import { cn } from "../../lib/utils";
 import {
@@ -17,12 +18,14 @@ export function KnowledgePage() {
   const nav = useUI((s) => s.nav);
   const initialQuery = nav.kind === "knowledge" ? (nav.initialQuery ?? "") : "";
   const [q, setQ] = useState(initialQuery);
-  const [results, setResults] = useState<KnowledgeResult[]>([]);
+  // Each keeps the question it belongs to, because the box can be retyped after asking.
+  const [found, setFound] = useState<{ question: string; results: KnowledgeResult[] } | null>(null);
   const [rateInfo, setRateInfo] = useState<string | undefined>();
-  const [answer, setAnswer] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ question: string; text: string } | null>(null);
   const [busy, setBusy] = useState<"search" | "answer" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const searchedOnce = useRef(false);
+  const results = found?.results ?? [];
 
   async function runSearch(query: string) {
     if (!query.trim()) return;
@@ -36,7 +39,7 @@ export function KnowledgePage() {
       return;
     }
     searchedOnce.current = true;
-    setResults(r.data.results);
+    setFound({ question: query.trim(), results: r.data.results });
     setRateInfo(r.data.rateInfo);
   }
 
@@ -44,13 +47,14 @@ export function KnowledgePage() {
     if (!q.trim()) return;
     setBusy("answer");
     setError(null);
-    const r = await knowledgeAnswer(q.trim());
+    const question = q.trim();
+    const r = await knowledgeAnswer(question);
     setBusy(null);
     if (!r.ok) {
       setError(r.error);
       return;
     }
-    setAnswer(r.data);
+    setAnswer({ question, text: r.data });
   }
 
   useEffect(() => {
@@ -63,6 +67,11 @@ export function KnowledgePage() {
       <div className="mx-auto w-full max-w-3xl px-10 pb-24 pt-12">
         <h1 className="flex items-center gap-2 pb-1 text-[28px] font-extrabold tracking-tight">
           <BookOpen size={24} className="text-accent" /> Knowledge
+          {(answer || results.length > 0) && (
+            <span className="ml-auto">
+              <ShareMenu key={`${answer?.question}\u0000${found?.question}`} source={{ kind: "knowledge", knowledge: { answer, found } }} />
+            </span>
+          )}
         </h1>
         <p className="pb-5 text-[13px] text-ink-2">
           Enterprise search across ASTGL — powered by your local knowledge server.
@@ -105,7 +114,7 @@ export function KnowledgePage() {
             <div className="flex items-center gap-1.5 pb-2 text-[12px] font-bold uppercase tracking-wide text-accent">
               <Sparkles size={13} /> Answer
             </div>
-            <LinkifiedText text={answer} />
+            <LinkifiedText text={answer.text} />
           </div>
         )}
 

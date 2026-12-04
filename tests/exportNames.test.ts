@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportFileName } from "../electron/export/names.mjs";
+import { exportFileName, originalFileName } from "../electron/export/names.mjs";
 
 // WHAT: export file names are legal on macOS and Windows (spec R8).
 describe("exportFileName", () => {
@@ -33,5 +33,19 @@ describe("exportFileName", () => {
   it("refuses an unknown format", () => {
     // @ts-expect-error the type refuses it too
     expect(() => exportFileName("a", "exe")).toThrow("Unknown export format");
+  });
+});
+
+describe("an upload's own file name", () => {
+  it.each([
+    ["a/b: c.docx", "ab c.docx"], ["notes.MD", "notes.MD"], ["Makefile", "Makefile"], [".env", "env"], ["con.txt", "_con.txt"], ["", "Untitled"],
+    ["x.tar.gz", "x.tar.gz"], ["a.<b>", "a.b"], ["trail. ", "trail"], ["a.b c", "a.b c"],
+  ])("%j becomes %j", (name, expected) => {
+    expect(originalFileName(name)).toBe(expected);
+  });
+  it("keeps its extension when the name is too long", () => {
+    const name = originalFileName(`${"x".repeat(300)}.docx`);
+    expect(name).toHaveLength(120);
+    expect(name.endsWith("x.docx")).toBe(true);
   });
 });

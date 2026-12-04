@@ -74,6 +74,17 @@ export const get = query({
   },
 });
 
+/** For export: what a notes page's header says, and the generated line that repeats it. */
+export const getByPage = query({
+  args: { pageId: v.id("pages") },
+  handler: async (ctx, args) => {
+    const meeting = await ctx.db.query("meetings").withIndex("by_pageId", (q) => q.eq("pageId", args.pageId)).first();
+    if (!meeting) return null;
+    const { startedAt, durationSec, modelUsed } = meeting;
+    return { startedAt, durationSec, modelUsed, recordedLine: recordedLine(meeting) };
+  },
+});
+
 export const start = mutation({
   args: {
     title: v.string(),
@@ -236,6 +247,13 @@ function transcriptBlocks(transcript: string): BlockSeed[] {
   return blocks;
 }
 
+/** The first line of a generated notes page. Export compares against it, so it has one source. */
+function recordedLine({ startedAt, durationSec, modelUsed }: Pick<Doc<"meetings">, "startedAt" | "durationSec" | "modelUsed">): string {
+  const when = new Date(startedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  const dur = durationSec ? `${Math.floor(durationSec / 60)}m ${durationSec % 60}s` : "—";
+  return `🎙️ Recorded ${when} · ${dur}${modelUsed ? ` · summarized by ${modelUsed}` : ""}`;
+}
+
 async function buildNotesPage(
   ctx: MutationCtx,
   meeting: Doc<"meetings"> & {
@@ -245,14 +263,10 @@ async function buildNotesPage(
     actionItems: string[];
   }
 ): Promise<Id<"pages"> | null> {
-  const when = new Date(meeting.startedAt);
-  const dur = meeting.durationSec
-    ? `${Math.floor(meeting.durationSec / 60)}m ${meeting.durationSec % 60}s`
-    : "—";
   const blocks: BlockSeed[] = [
     {
       type: "paragraph",
-      content: `🎙️ Recorded ${when.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${dur}${meeting.modelUsed ? ` · summarized by ${meeting.modelUsed}` : ""}`,
+      content: recordedLine(meeting),
     },
     { type: "heading", props: { level: 2 }, content: "Summary" },
     ...meeting.summary

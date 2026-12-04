@@ -10,12 +10,14 @@ beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "geekspace-export
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const para = (text: string) => JSON.stringify([{ type: "paragraph", content: text }]);
-function setup(over: { doc?: StoredDocument | null; choose?: string | null; platform?: NodeJS.Platform; rename?: typeof fs.promises.rename; link?: typeof fs.promises.link } = {}) {
+type Original = { name: string; open: () => Promise<AsyncIterable<Uint8Array>> };
+function setup(over: { doc?: StoredDocument | null; choose?: string | null; platform?: NodeJS.Platform; rename?: typeof fs.promises.rename; link?: typeof fs.promises.link; original?: Original } = {}) {
   const doc = over.doc === undefined ? { title: "My: page", content: para("hello") } : over.doc;
   const choose = over.choose === undefined ? path.join(dir, "out.md") : over.choose;
-  const calls = { load: [] as ExportRequest[], dialog: [] as { defaultPath: string }[], shown: [] as string[], shared: [] as string[][] };
+  const calls = { load: [] as { kind: string; id?: string }[], dialog: [] as { defaultPath: string }[], shown: [] as string[], shared: [] as string[][] };
   const service = createExportService({
     load: async (source) => { calls.load.push(source); if (!doc) throw new Error("This document could not be found."); return doc; },
+    original: async () => { if (!over.original) throw new Error("No original."); return over.original; },
     chooseFile: async (options) => { calls.dialog.push(options); return choose; },
     showInFolder: (file) => calls.shown.push(file),
     shareFile: (file) => calls.shared.push([file]),
@@ -109,7 +111,7 @@ describe("saving", () => {
 
   it("refuses a request that is not one of its own", async () => {
     const { service, calls } = setup();
-    for (const bad of [{ kind: "file" }, { id: "" }, { id: "x".repeat(65) }, { id: "../x" }, { format: "exe" }])
+    for (const bad of [{ kind: "file" }, { id: "" }, { id: "x".repeat(65) }, { id: "../x" }, { format: "exe" }, { format: "original" }, { kind: "knowledge" }, { id: undefined }])
       // @ts-expect-error deliberately wrong shapes, as a hostile page could send
       await expect(service.exportDocument(ask(bad))).rejects.toThrow("Invalid export request");
     expect(calls.load).toEqual([]);
@@ -159,13 +161,58 @@ describe("after saving", () => {
   });
 });
 
+describe("an upload's original", () => {
+  const bytes = Uint8Array.of(0, 255, 7);
+  const asked = ask({ kind: "doc", format: "original" });
+  const from = (open: Original["open"], name = "a: b.PDF") => ({ name, open });
+  const whole = from(async () => (async function* () { yield bytes; })());
+
+  it("is copied byte for byte, under its own name, without being converted", async () => {
+    const { service, calls } = setup({ choose: path.join(dir, "kept.PDF"), original: whole });
+    expect(await service.exportDocument(asked)).toMatchObject({ status: "saved", fileName: "kept.PDF", warnings: [] });
+    expect(fs.readFileSync(path.join(dir, "kept.PDF"))).toEqual(Buffer.from(bytes));
+    expect(calls.dialog).toEqual([{ defaultPath: "a b.PDF", format: "original", extension: "pdf" }]);
+    expect(calls.load).toEqual([]);
+  });
+  it("keeps its extension, and never replaces a file the dialog did not ask about", async () => {
+    const { service } = setup({ choose: path.join(dir, "kept"), original: whole });
+    expect(await service.exportDocument(asked)).toMatchObject({ fileName: "kept.pdf" });
+    await expect(service.exportDocument(asked)).rejects.toThrow("already exists");
+  });
+  it("is not opened on Cancel", async () => {
+    const open = vi.fn();
+    expect(await setup({ choose: null, original: from(open) }).service.exportDocument(asked)).toEqual({ status: "cancelled" });
+    expect(open).not.toHaveBeenCalled();
+  });
+  it("cut off part way leaves no file", async () => {
+    const broken = from(async () => (async function* () { yield bytes; throw new Error("connection lost"); })());
+    await expect(setup({ choose: path.join(dir, "kept.pdf"), original: broken }).service.exportDocument(asked)).rejects.toThrow("connection lost");
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+  it("without an extension gets none", async () => {
+    const { service } = setup({ choose: path.join(dir, "Makefile"), original: from(whole.open, "Makefile") });
+    expect(await service.exportDocument(asked)).toMatchObject({ fileName: "Makefile" });
+  });
+});
+
+describe("a Knowledge answer", () => {
+  it("is written from what the page sent, without reading the database", async () => {
+    const { service, calls } = setup();
+    const knowledge = { answer: { question: "Why?", text: "Because" }, found: null };
+    await service.exportDocument({ kind: "knowledge", knowledge, format: "md" });
+    expect(fs.readFileSync(path.join(dir, "out.md"), "utf8")).toBe("# Why?\n\n## Answer\n\nBecause\n");
+    expect(calls.load).toEqual([]);
+  });
+});
+
 describe("loading from Convex", () => {
   it("reads a page and a row, and refuses trash, databases and missing ones", async () => {
     const { createLoader } = await import("../electron/export/sources.mjs");
     const query = vi.fn();
-    const load = createLoader(query);
-    query.mockResolvedValueOnce({ title: "P", content: "[]", kind: "doc", trashed: false });
-    expect(await load({ kind: "page", id: "p" })).toEqual({ title: "P", content: "[]" });
+    const { load } = createLoader(query, { fetchStored: vi.fn() });
+    query.mockResolvedValueOnce({ title: "P", content: "[]", kind: "doc", trashed: false }).mockResolvedValueOnce(null);
+    expect(await load({ kind: "page", id: "p" })).toEqual({ title: "P", content: "[]", header: [] });
+    expect(query.mock.calls).toEqual([["pages:get", { pageId: "p" }], ["meetings:getByPage", { pageId: "p" }]]);
     query.mockResolvedValueOnce({ row: { title: "R", content: undefined } });
     expect(await load({ kind: "row", id: "r" })).toEqual({ title: "R", content: undefined });
     for (const missing of [null, { title: "P", kind: "doc", trashed: true }, { title: "P", kind: "database", trashed: false }]) {
