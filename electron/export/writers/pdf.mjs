@@ -2,7 +2,6 @@
 // WHY: Electron's engine lays out emoji and every language with no bundled fonts. The window gets
 // no JavaScript, no network and no disk: its one page is served from memory.
 // BrowserWindow and session are passed in, so plain Node can test the rules.
-import { randomUUID } from "node:crypto";
 import { tableCells, tableGrid } from "../model.mjs";
 import { writeHtml } from "./html.mjs";
 
@@ -50,31 +49,41 @@ export function createPdfWriter({ BrowserWindow, session, timeoutMs = TIMEOUT_MS
   // Remembered so the app never takes one of these for its own window.
   const windows = new WeakSet();
 
-  function lockedSession(html) {
-    // No "persist:" prefix, so it lives in memory, and a new name each time, so nothing is shared.
-    const ses = session.fromPartition(`gs-pdf-${randomUUID()}`);
-    ses.protocol.handle("gs-pdf", () => new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": PAGE_POLICY } }));
+  // One session for every PDF: Electron keeps each named session until the app closes. It serves
+  // only the page being printed now, and that text is dropped as soon as the PDF is made.
+  let locked;
+  let page = "";
+  let last = Promise.resolve();
+
+  function lockedSession() {
+    if (locked) return locked;
+    // No "persist:" prefix, so it lives in memory.
+    const ses = session.fromPartition("gs-pdf");
+    ses.protocol.handle("gs-pdf", () => new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": PAGE_POLICY } }));
     ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: details.url !== PAGE_URL && !details.url.startsWith("data:") }));
     ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
+    locked = ses;
     return ses;
   }
 
-  async function printHtml(html) {
-    const win = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        session: lockedSession(html),
-        javascript: false,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        spellcheck: false,
-      },
-    });
-    windows.add(win);
+  async function printNow(html) {
+    page = html;
+    let win;
     let timer;
     try {
+      win = new BrowserWindow({
+        show: false,
+        webPreferences: {
+          session: lockedSession(),
+          javascript: false,
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          spellcheck: false,
+        },
+      });
+      windows.add(win);
       win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       win.webContents.on("will-navigate", (event) => event.preventDefault());
       const stopped = new Promise((_resolve, reject) => {
@@ -92,8 +101,17 @@ export function createPdfWriter({ BrowserWindow, session, timeoutMs = TIMEOUT_MS
       return await Promise.race([printed, stopped]);
     } finally {
       clearTimeout(timer);
-      if (!win.isDestroyed()) win.destroy();
+      page = "";
+      if (win && !win.isDestroyed()) win.destroy();
     }
+  }
+
+  /** One at a time: they share a session, and a PDF of a long document is heavy work. */
+  function printHtml(html) {
+    const mine = last.then(() => printNow(html));
+    // The next one starts whether this one worked or not; its own caller hears about a failure.
+    last = mine.then(() => {}, () => {});
+    return mine;
   }
 
   return {

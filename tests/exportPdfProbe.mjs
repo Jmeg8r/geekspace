@@ -9,8 +9,10 @@ const [jobFile, outDir] = process.argv.slice(-2);
 app.setPath("userData", path.join(outDir, "profile"));
 app.dock?.hide();
 
+// One writer for every job, as in the app.
+const writer = createPdfWriter({ BrowserWindow, session });
+
 async function run(job) {
-  const writer = createPdfWriter({ BrowserWindow, session });
   if (job.kind === "doc") return writer.writePdf(job.doc);
   if (job.kind === "html") return { data: await writer.printHtml(job.html), warnings: [] };
   // The control: the same page in an ordinary window, which is allowed to reach the network.
