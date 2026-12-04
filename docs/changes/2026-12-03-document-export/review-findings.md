@@ -86,3 +86,21 @@ PowerPoint files, so it shows their raw bytes. The generated notes line gives it
 
 ## PR 131 (step 6: Day record)
 Round 1 at ec53e53: CLEAN. No findings.
+
+## Step 7 branch (ARCHITECT export), before its PR
+| Round | Commit | Level | Finding | Outcome |
+|---|---|---|---|---|
+| 1 | db1f640 | P2 | Agent exports skipped the window's save and conflict checks | Fixed a7c9a5c: main asks the window to settle first |
+| 1 | db1f640 | P2 | Claude lane cannot find meetings or uploads | Fixed a7c9a5c: Claude lane exports pages and rows only |
+| 2 | a7c9a5c | P2 | Title edits were not settled | Fixed 1f90052 |
+| 2 | a7c9a5c | P2 | Closing the panel lost the export result | Fixed 1f90052 |
+| 3 | 1f90052 | P2 | A retry could drop a newer title | Fixed f5c5e33 |
+| 3 | 1f90052 | P2 | Leaving a page forgot a pending or failed title | Fixed f5c5e33 |
+| 3 | 1f90052 | P2 | Title settling had no time limit | Fixed f5c5e33 |
+| 4 | f5c5e33 | P2 | A title typed during the text save escaped | Fixed 6223e38 |
+| 4 | f5c5e33 | P2 | Meeting renames and table title cells were not tracked | Fixed 6223e38 |
+| 5 | 6223e38 | P2 | A notes-page export skipped the meeting's rename | Fixed d166e96 (design change) |
+| 5 | 6223e38 | P2 | Documents were not rechecked until all were quiet | Fixed d166e96 |
+| 6 | d166e96 | P2 | Retrying a failed meeting rename could overwrite a newer page title | Fixed 4704ede: failures are reported, not resent |
+| 7 | 4704ede | P2 | A timer already set could resend a failed title | Fixed 7e13520 |
+| 8 | 7e13520 | P2 | A meeting rename and a notes-page title edit can save out of order, so the older wins | Open. The race existed before this branch (the meeting page's delayed rename fired after leaving). Stopped for James (stop rule 7). |
