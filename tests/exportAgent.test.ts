@@ -30,7 +30,8 @@ function setup() {
   });
   const frames: object[] = [];
   const run = createExportTool({ service, folder: () => folder, now: () => NOW }).run;
-  const call = (args: object) => run(args, (frame) => frames.push(frame));
+  type ToolArgs = { kind?: string; id?: string; format?: string; fileName?: string | number };
+  const call = (args: ToolArgs) => run(args, (frame) => frames.push(frame));
   return { service, load, chooseFile, call, frames };
 }
 const result = (r: { text: string }) => JSON.parse(r.text);
@@ -118,7 +119,7 @@ describe("file names", () => {
 });
 
 describe("both lanes", () => {
-  const tool = { name: EXPORT_TOOL_NAME, description: "d", parameters: { type: "object" }, shape: {}, run: vi.fn(async () => ({ text: "{}", isError: false })) };
+  const tool = { name: EXPORT_TOOL_NAME, description: "d", parameters: { type: "object" }, fields: {}, run: vi.fn(async () => ({ text: "{}", isError: false })) };
 
   it("the Claude lane gets it from an in-process server, approved by its one name, and nothing else changes", () => {
     const plain = architectOptions({ env: {} });

@@ -402,9 +402,11 @@ handle("gs:agent:reset", async () => {
 // Ollama lane; "claude" escalates to the Agent SDK lane.
 // One turn at a time across both lanes: a second message mid-turn would interleave
 // with the running conversation.
-const runAgentTurn = oneTurnAtATime((mode, message, onEvent) =>
-  mode === "claude" ? runArchitect(message, onEvent) : runArchitectLocal(message, onEvent)
-);
+// export_document (docs/changes/2026-12-03-document-export, spec R7) runs here, for both lanes.
+const runAgentTurn = oneTurnAtATime((mode, message, onEvent) => {
+  const extraTools = [exports.agentTool];
+  return mode === "claude" ? runArchitect(message, onEvent, { extraTools }) : runArchitectLocal(message, onEvent, { extraTools });
+});
 ipcMain.handle("gs:agent:chat", async (event, { message, mode }) => {
   if (!fromApp(event)) return REFUSED;
   try {

@@ -53,7 +53,8 @@ Rules:
 3. No delete tools exist. If asked to delete, say James does deletions in the app.
 4. Use tools to act — never claim you did something without calling the tool. A row or page EXISTS ONLY IF you called create_row or create_page in THIS conversation and received an id back. If you were asked to create something and have not called the create tool yet, your ONLY valid next step is to call it. Never report success you cannot point to a tool result for.
 5. Tasks with an estimate AND due date auto-schedule onto the calendar. Priorities: Urgent > High > Medium > Low. "Blocked by" relations delay blocked work. After changing tasks, call schedule_warnings and report problems.
-6. Answer briefly and technically. Report what you did with names/ids. Do not pad.`;
+6. Answer briefly and technically. Report what you did with names/ids. Do not pad.
+7. To save a document as a file, call export_document with its kind (page, row, meeting or doc), its id (from query_schema, list_rows, list_meetings or search_workspace) and a format: docx, pdf, md, html or txt. Report the filePath it returns. You cannot export a Day record: tell James to use the Share button on the Day record page.`;
 
 let mcpClient = null;
 let mcpConnecting = null;
@@ -94,20 +95,32 @@ async function connectMcp() {
   return mcpConnecting;
 }
 
-/** MCP tool defs → Ollama /api/chat `tools` format. */
+/** MCP tool defs, then the tools that run here in Electron main, in Ollama /api/chat `tools` format. */
+export function localToolDefinitions(mcpTools, extraTools) {
+  const fn = (name, description, parameters) => ({ type: "function", function: { name, description, parameters } });
+  return [
+    ...mcpTools.map((t) => fn(t.name, t.description ?? "", t.inputSchema ?? { type: "object", properties: {} })),
+    ...extraTools.map((t) => fn(t.name, t.description, t.parameters)),
+  ];
+}
+
 async function loadTools() {
   if (ollamaTools) return ollamaTools;
   const c = await connectMcp();
-  const { tools } = await c.listTools();
-  ollamaTools = tools.map((t) => ({
-    type: "function",
-    function: {
-      name: t.name,
-      description: t.description ?? "",
-      parameters: t.inputSchema ?? { type: "object", properties: {} },
-    },
-  }));
+  ({ tools: ollamaTools } = await c.listTools());
   return ollamaTools;
+}
+
+/** One tool call as text for the model: a tool that runs here, or one on the MCP server. */
+export async function runLocalTool(name, args, { mcp, extraTools, onEvent }) {
+  const here = extraTools.find((t) => t.name === name);
+  if (here) {
+    const { text, isError } = await here.run(args, onEvent);
+    return isError ? `ERROR: ${text}` : text;
+  }
+  const result = await mcp.callTool({ name, arguments: args });
+  const text = textOf(result) || "(empty result)";
+  return result.isError ? `ERROR: ${text}` : text;
 }
 
 async function pickModel() {
@@ -181,11 +194,12 @@ async function chatRound(model, messages, tools, onEvent) {
 
 /**
  * Run one local ARCHITECT turn. Same onEvent contract as runArchitect:
- * {type:"token"|"tool"|"error", text}. Resolves when the turn completes.
+ * {type:"token"|"tool"|"error", text}, and {type:"export"} when a tool made a file.
+ * Resolves when the turn completes.
  */
-export async function runArchitectLocal(message, onEvent) {
+export async function runArchitectLocal(message, onEvent, { extraTools = [] } = {}) {
   const model = await pickModel();
-  const tools = await loadTools();
+  const tools = localToolDefinitions(await loadTools(), extraTools);
   const c = await connectMcp();
 
   if (history.length === 0) history.push({ role: "system", content: SYSTEM_PROMPT });
@@ -209,9 +223,7 @@ export async function runArchitectLocal(message, onEvent) {
         resultText = `ERROR: ${parsed.error}. Call ${name} again with a JSON object of arguments.`;
       } else {
         try {
-          const result = await c.callTool({ name, arguments: parsed.args });
-          resultText = textOf(result) || "(empty result)";
-          if (result.isError) resultText = `ERROR: ${resultText}`;
+          resultText = await runLocalTool(name, parsed.args, { mcp: c, extraTools, onEvent });
         } catch (err) {
           resultText = `ERROR: ${String(err?.message ?? err)}`;
         }

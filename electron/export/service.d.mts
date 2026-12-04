@@ -41,6 +41,10 @@ export function createExportService(deps: {
   link?: typeof fs.promises.link;
 }): {
   exportDocument(request: ExportRequest): Promise<ExportResult>;
+  exportToFolder(
+    request: { kind: string; id: string; format: ExportFormat; fileName?: string },
+    where: { folder: string; now: () => Date },
+  ): Promise<{ filePath: string; format: ExportFormat; warnings: string[]; exportId: string }>;
   reveal(args: { exportId: string }): void;
   share(args: { exportId: string }): void;
 };
