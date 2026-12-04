@@ -13,11 +13,15 @@ export interface OriginalFile {
   name: string;
   open(): Promise<AsyncIterable<Uint8Array>>;
 }
+/** Runs one Convex query, for example query("pages:get", { pageId }). */
+export type ExportQuery = (name: string, args: { [key: string]: string | number | object }) => Promise<any>;
 /** `id` is for everything stored; Knowledge is not stored, so it sends `knowledge` instead. */
 export interface ExportRequest {
-  kind: "page" | "row" | "meeting" | "doc" | "knowledge";
+  kind: "page" | "row" | "meeting" | "doc" | "day" | "knowledge";
   id?: string;
   knowledge?: KnowledgeExport;
+  /** For a day: whether the text read from screenshots is included. */
+  screens?: boolean;
   format: ExportFormat | "original";
   title?: string;
 }

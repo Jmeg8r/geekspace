@@ -5,7 +5,7 @@ import type { ExportRequest, ExportResult } from "../../electron/export/service.
 
 export type ExportFormat = ExportRequest["format"];
 export type ExportSource =
-  | { kind: "page" | "row" | "meeting" | "doc"; id: string }
+  | { kind: "page" | "row" | "meeting" | "doc" | "day"; id: string }
   | { kind: "knowledge"; knowledge: KnowledgeExport };
 export type FormatChoice = { format: ExportFormat; label: string };
 

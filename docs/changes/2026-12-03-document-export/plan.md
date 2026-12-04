@@ -99,3 +99,7 @@ Share surfaces; opened Word and PDF files on both systems.
 - `entities` 8.1.0 (released 2026-09-07, BSD-2-Clause, no dependencies; OSV lists nothing for it) decodes `&eacute;` and
   the like. It was already installed for tests through jsdom.
 - A quoted list, table, heading or code is exported outside the quotation, with a warning: the editor's quote holds words only.
+- Step 6: no database change. `assistant:dayTranscripts` and `dayScreens` already read a day in pages.
+- The page sends a date and the tick; main works out the day's window. Unticked screenshot text is never read. The
+  notice and the tick are in the Share menu, before the Save dialog, so Windows shows them too. The tick clears when the menu closes.
+- A day stops at 10,000 rows or 25 MB of text. Drafts and the assistant's actions are not exported: R9 names the summary and transcripts.

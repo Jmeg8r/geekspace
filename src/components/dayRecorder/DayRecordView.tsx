@@ -3,6 +3,8 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight, Loader2, Monitor, Mic, Sparkles } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { summaryNote } from "../../../electron/export/daySummaryNote.mjs";
+import { ShareMenu } from "../common/ShareMenu";
 import { tzOffsetMin } from "../../lib/utils";
 import { approveDraft, assistantAvailable, requestImage, summarizeDay } from "../../lib/assistantBridge";
 import {
@@ -47,6 +49,7 @@ export function DayRecordView() {
       <div className="mx-auto w-full max-w-3xl px-10 pb-24 pt-12">
         <div className="flex items-center gap-2 pb-1">
           <h1 className="flex-1 text-[28px] font-extrabold tracking-tight">Day record</h1>
+          <ShareMenu key={day} source={{ kind: "day", id: day }} />
           <button aria-label="Previous day" onClick={() => setOffset((o) => o - 1)} className="rounded p-1.5 hover:bg-hover">
             <ChevronLeft size={16} />
           </button>
@@ -359,15 +362,6 @@ function Summary({ day, from, to, summary, record }: { day: string; from: number
       <Alert text={error} />
     </section>
   );
-}
-
-/** What a summary could not cover, said plainly; null when it covered everything. */
-function summaryNote({ unsourced, leftOut, truncated }: { unsourced: number; leftOut: number; truncated: number }): string | null {
-  const parts = [];
-  if (leftOut) parts.push(`${leftOut} of the day's items didn't fit within the cap and aren't in it`);
-  if (truncated) parts.push(`${truncated} long item(s) were only partly read`);
-  if (unsourced) parts.push(`${unsourced} line(s) Claude couldn't tie to the record were left out`);
-  return parts.length ? `This summary is partial: ${parts.join("; ")}.` : null;
 }
 
 /** The day as captured: what was said and what was on screen, oldest first. */

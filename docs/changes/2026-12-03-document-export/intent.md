@@ -21,7 +21,9 @@ touches:
   - src/components/database/RowPeek.tsx
   - convex/meetings.ts
   - convex/schema.ts
+  - src/components/dayRecorder/DayRecordView.tsx
   - src/components/docs/DocViewer.tsx
+  - tests/exportDayRecord.test.ts
   - src/components/meetings/MeetingsView.tsx
   - src/components/search/KnowledgePage.tsx
   - tests/exportKnowledge.test.ts

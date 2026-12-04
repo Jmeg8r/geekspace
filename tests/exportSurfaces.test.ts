@@ -52,6 +52,8 @@ describe("the page's export API", () => {
     const knowledge = { answer: null, found: null };
     await api.save({ kind: "knowledge", format: "md", knowledge });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "knowledge", format: "md", knowledge });
+    await api.save({ kind: "day", id: "2026-11-02", format: "md", screens: true });
+    expect(invoke).toHaveBeenLastCalledWith("gs:export:save", { kind: "day", id: "2026-11-02", format: "md", screens: true });
     await api.reveal({ exportId: "e", path: "/etc/passwd" });
     expect(invoke).toHaveBeenLastCalledWith("gs:export:reveal", { exportId: "e" });
     await api.share({ exportId: "e" });

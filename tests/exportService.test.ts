@@ -111,7 +111,7 @@ describe("saving", () => {
 
   it("refuses a request that is not one of its own", async () => {
     const { service, calls } = setup();
-    for (const bad of [{ kind: "file" }, { id: "" }, { id: "x".repeat(65) }, { id: "../x" }, { format: "exe" }, { format: "original" }, { kind: "knowledge" }, { id: undefined }])
+    for (const bad of [{ kind: "file" }, { id: "" }, { id: "x".repeat(65) }, { id: "../x" }, { format: "exe" }, { format: "original" }, { kind: "knowledge" }, { id: undefined }, { kind: "day", id: "p1" }, { kind: "day", id: "2026-11-02", screens: "yes" }, { kind: "day", id: "2026-11-02", format: "original" }, { screens: true }])
       // @ts-expect-error deliberately wrong shapes, as a hostile page could send
       await expect(service.exportDocument(ask(bad))).rejects.toThrow("Invalid export request");
     expect(calls.load).toEqual([]);
