@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { attachDocumentSaves } from "../src/lib/documentSaves";
+import { attachDocumentSaves, settleDocuments } from "../src/lib/documentSaves";
+import { trackTitleSaves } from "../src/lib/titleSaves";
 import { answerSettleRequests } from "../src/lib/exportSettle";
 import { createSettleBridge, documentsToSettle } from "../electron/export/settle.mjs";
 
@@ -53,10 +54,40 @@ describe("the window's side", () => {
   });
 });
 
+describe("settling several documents", () => {
+  it("repeats until every one is quiet: a rename typed while another document saves is caught", async () => {
+    let releaseText = () => {};
+    const text = attachDocumentSaves("set-page", { save: () => new Promise<void>((resolve) => (releaseText = resolve)) });
+    const saved: string[] = [];
+    const meeting = trackTitleSaves("set-meeting", async (value) => void saved.push(value), 60_000);
+    text.queue.enqueue("body");
+    let handler: ((request: { requestId: string; documentIds: string[] }) => void) | undefined;
+    const settled = vi.fn();
+    answerSettleRequests({ onSettle: (cb) => { handler = cb; return () => {}; }, settled });
+    handler!({ requestId: "r3", documentIds: ["set-meeting", "set-page"] });
+    await Promise.resolve();
+    meeting.set("Renamed meanwhile");
+    releaseText();
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledWith({ requestId: "r3", problem: null }));
+    expect(saved).toEqual(["Renamed meanwhile"]);
+    meeting.detach();
+    text.detach();
+  });
+  it("shares one time limit across the documents", async () => {
+    const stuck = trackTitleSaves("set-stuck", () => new Promise<void>(() => {}), 0);
+    stuck.set("x");
+    await expect(settleDocuments(["set-other", "set-stuck"], { timeoutMs: 50 })).resolves.toMatch(/has not answered/);
+    stuck.detach();
+  });
+});
+
 describe("which documents an export saves first", () => {
-  const query = async (_name: string, args: { meetingId?: string }) => (args.meetingId === "m1" ? { pageId: "p9" } : { pageId: undefined });
+  const query = async (name: string, args: { meetingId?: string; pageId?: string }) => {
+    if (name === "meetings:getByPage") return args.pageId === "p9" ? { meetingId: "m1" } : null;
+    return args.meetingId === "m1" ? { pageId: "p9" } : { pageId: undefined };
+  };
   it.each([
-    ["page", "p1", ["p1"]], ["row", "r1", ["r1"]], ["meeting", "m1", ["m1", "p9"]], ["meeting", "m2", ["m2"]], ["doc", "d1", []],
+    ["page", "p1", ["p1"]], ["page", "p9", ["p9", "m1"]], ["row", "r1", ["r1"]], ["meeting", "m1", ["m1", "p9"]], ["meeting", "m2", ["m2"]], ["doc", "d1", []],
   ])("%s %s: %j", async (kind, id, expected) => {
     expect(await documentsToSettle({ kind, id }, query)).toEqual(expected);
   });
