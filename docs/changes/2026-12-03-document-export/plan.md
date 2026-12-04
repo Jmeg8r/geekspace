@@ -74,3 +74,9 @@ Share surfaces; opened Word and PDF files on both systems.
   test-only package that unzips the result.
 - Word's own limits: over 63 columns becomes lines of text, over 9 levels flattens (both warn); a
   link over 2,000 characters or a list number over 32,767 is written as text.
+- PDF: the page is served from memory, not a temporary file. Word and PDF both use US Letter.
+- Forge CI has no Electron (ELECTRON_SKIP_BINARY_DOWNLOAD=1), so it skips only the real-PDF tests.
+  Anywhere else a missing Electron fails them. E13's full run is therefore a local run.
+- `pdfjs-dist` 6.5.438 is a test-only package that reads the PDFs back.
+- A table too wide for the page becomes lines of text, and nesting past 9 levels flattens (both warn).
+- For step 4: `appWindows()` in main.mjs must leave out `isPdfWindow` windows.

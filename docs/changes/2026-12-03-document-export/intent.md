@@ -16,6 +16,8 @@ touches:
   - tests/exportDocx.test.ts
   - tests/exportFixture.ts
   - tests/exportNames.test.ts
+  - tests/exportPdf.test.ts
+  - tests/exportPdfProbe.mjs
   - tests/exportSafety.test.ts
   - tests/exportWriters.test.ts
 chatprd_review_status: not-run:draft not offered yet

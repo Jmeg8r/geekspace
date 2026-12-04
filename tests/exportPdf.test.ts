@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -16,26 +17,32 @@ const make = (blocks: object[], title = "My page", header: string[] = []) => doc
 const table = (columns: number) => ({ type: "table", content: { type: "tableContent", rows: [{ cells: Array.from({ length: columns }, (_, i) => `c${i}`) }] } });
 const nest = (levels: number, inner: object[]): object[] => JSON.parse('[{"type":"paragraph","content":"p","children":'.repeat(levels) + JSON.stringify(inner) + "}]".repeat(levels));
 
-type Listener = (...args: never[]) => void;
+type Listener = () => void;
+type RequestRule = (details: { url: string }, answer: (a: { cancel: boolean }) => void) => void;
+type PermissionRule = (contents: null, permission: string, answer: (ok: boolean) => void) => void;
+interface WindowOptions { show: boolean; webPreferences: { javascript: boolean; sandbox: boolean; contextIsolation: boolean; nodeIntegration: boolean; session: object } }
+interface PrintOptions { pageSize: string; printBackground: boolean }
+interface Seen { options?: WindowOptions; partitions: string[]; destroyed: number; allow?: PermissionRule; request?: RequestRule; print?: PrintOptions }
 function standIn(behavior: { print?: () => Promise<Buffer>; load?: () => Promise<void> } = {}) {
-  const seen = { options: undefined as unknown, partitions: [] as string[], destroyed: 0, allow: undefined as unknown, request: undefined as unknown, print: undefined as unknown };
+  const seen: Seen = { partitions: [], destroyed: 0 };
   const listeners = new Map<string, Listener>();
   const ses = {
     protocol: { handle: () => {}, unhandle: () => {} },
-    webRequest: { onBeforeRequest: (fn: unknown) => { seen.request = fn; } },
-    setPermissionRequestHandler: (fn: unknown) => { seen.allow = fn; },
+    webRequest: { onBeforeRequest: (fn: RequestRule) => { seen.request = fn; } },
+    setPermissionRequestHandler: (fn: PermissionRule) => { seen.allow = fn; },
     setPermissionCheckHandler: () => {},
   };
   class BrowserWindow {
     webContents = {
       on: (name: string, fn: Listener) => listeners.set(name, fn),
       setWindowOpenHandler: () => {},
-      printToPDF: (options: unknown) => { seen.print = options; return (behavior.print ?? (async () => Buffer.from("%PDF")))(); },
+      printToPDF: (options: PrintOptions) => { seen.print = options; return (behavior.print ?? (async () => Buffer.from("%PDF")))(); },
     };
-    constructor(options: unknown) { seen.options = options; }
+    constructor(options: WindowOptions) { seen.options = options; }
     loadURL() { return (behavior.load ?? (async () => {}))(); }
-    isDestroyed() { return seen.destroyed > 0; }
-    destroy() { seen.destroyed += 1; }
+    private gone = false;
+    isDestroyed() { return this.gone; }
+    destroy() { this.gone = true; seen.destroyed += 1; }
   }
   const session = { fromPartition: (name: string) => { seen.partitions.push(name); return ses; } };
   return { seen, listeners, ses, deps: { BrowserWindow, session, timeoutMs: 50 } };
@@ -60,13 +67,13 @@ describe("the hidden window", () => {
     await createPdfWriter(s.deps).writePdf(make([]));
     const ask = (url: string) => {
       let answer: { cancel: boolean } | undefined;
-      (s.seen.request as (d: { url: string }, cb: (a: { cancel: boolean }) => void) => void)({ url }, (a) => { answer = a; });
+      s.seen.request?.({ url }, (a) => { answer = a; });
       return answer;
     };
     for (const url of ["https://example.com/", "http://127.0.0.1:3210/api", "file:///etc/passwd", "gs-pdf://page/other"]) expect(ask(url)).toEqual({ cancel: true });
     expect(ask("gs-pdf://page/")).toEqual({ cancel: false });
     let granted: boolean | undefined;
-    (s.seen.allow as (w: null, p: string, cb: (ok: boolean) => void) => void)(null, "media", (ok) => { granted = ok; });
+    s.seen.allow?.(null, "media", (ok) => { granted = ok; });
     expect(granted).toBe(false);
   });
 
@@ -85,7 +92,7 @@ describe("the hidden window", () => {
     const crashed = standIn({ load: () => new Promise(() => {}) });
     const pending = createPdfWriter({ ...crashed.deps, timeoutMs: 5000 }).writePdf(make([]));
     await Promise.resolve();
-    (crashed.listeners.get("render-process-gone") as () => void)();
+    crashed.listeners.get("render-process-gone")?.();
     await expect(pending).rejects.toThrow("stopped working");
     expect(crashed.seen.destroyed).toBe(1);
   });
@@ -93,7 +100,7 @@ describe("the hidden window", () => {
   it("knows its own window while it is open", async () => {
     const s = standIn();
     const windows: object[] = [];
-    class Tracked extends s.deps.BrowserWindow { constructor(o: unknown) { super(o); windows.push(this); } }
+    class Tracked extends s.deps.BrowserWindow { constructor(o: WindowOptions) { super(o); windows.push(this); } }
     const writer = createPdfWriter({ ...s.deps, BrowserWindow: Tracked });
     await writer.writePdf(make([]));
     expect(windows).toHaveLength(1);
@@ -154,9 +161,8 @@ describe.skipIf(noElectron)("real PDFs", () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "geekspace-pdf-"));
     server = http.createServer((req, res) => { hits.push(String(req.url)); res.end("x"); });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (address === null || typeof address === "string") throw new Error("no port");
-    port = address.port;
+    // SAFETY: a server listening on a TCP host always reports an AddressInfo.
+    port = (server.address() as AddressInfo).port;
     const long = Array.from({ length: 200 }, (_, i) => ({ type: "paragraph", content: `line ${i}` }));
     const wideWord = [{ type: "paragraph", content: "w".repeat(3000) }, { type: "codeBlock", content: "k".repeat(3000) }, table(24), ...nest(8, [table(11)])];
     const jobs = [

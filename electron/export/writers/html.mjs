@@ -9,7 +9,9 @@ const STYLE = `body{font-family:-apple-system,"Segoe UI",sans-serif;line-height:
 table{border-collapse:collapse}th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}
 pre{background:#f4f4f4;padding:.75rem;white-space:pre-wrap}blockquote{border-left:3px solid #bbb;margin-left:0;padding-left:1rem}
 .meta{font-size:.8rem;font-style:italic}.nested{margin-left:1.5rem}.checks{list-style:none;padding-left:1rem}
-h1,h2,h3,h4,h5,h6,blockquote,p,li,th,td{white-space:pre-wrap}`;
+h1,h2,h3,h4,h5,h6,blockquote,p,li,th,td{white-space:pre-wrap}
+body{overflow-wrap:anywhere}tr{break-inside:avoid}
+@media print{body{max-width:none;margin:0;padding:0}table{width:100%}th,td{padding:2px}}`;
 
 function inline(runs) {
   return runs.map((run) => {
