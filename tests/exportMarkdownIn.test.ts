@@ -33,6 +33,12 @@ describe("reading Markdown", () => {
     expect(doc("![alt](https://a.example/p.png)").blocks).toMatchObject([{ type: "image", name: "alt" }]);
     expect(doc("see ![alt](https://a.example/p.png) here").blocks).toMatchObject([{ type: "paragraph", runs: [{ text: "see " }, { text: "alt", href: "https://a.example/p.png" }, { text: " here" }] }]);
   });
+  it("decodes an address the way a browser would", () => {
+    const href = "https://a.example/r?y=1&m=2";
+    for (const source of ["[x](https://a.example/r?y=1&amp;m=2)", "see ![x](https://a.example/r?y=1&amp;m=2)"])
+      expect(doc(source).blocks[0]).toMatchObject({ runs: expect.arrayContaining([expect.objectContaining({ text: "x", href })]) });
+    expect(markdownBlocks("![x](https://a.example/r?y=1&#38;m=2)").blocks[0].props?.url).toBe(href);
+  });
   it("makes an unsafe link plain text", () => {
     expect(doc("[x](javascript:alert)").blocks).toMatchObject([{ runs: [{ text: "x" }] }]);
     expect(doc("[x](javascript:alert)").warnings).toHaveLength(1);
@@ -41,6 +47,18 @@ describe("reading Markdown", () => {
     const source = "_a".repeat(200_000);
     expect(doc(source).blocks).toMatchObject([{ type: "paragraph", runs: [{ text: source }] }]);
     expect(doc(source).warnings).toEqual(["A very long stretch of text was exported without its formatting."]);
+  });
+  it("refuses a table that would grow past 10,000 cells, before laying it out", () => {
+    const table = (columns: number, rows: number) => `${"|a".repeat(columns)}|\n${"|-".repeat(columns)}|\n${"|x|\n".repeat(rows)}`;
+    const start = performance.now();
+    expect(() => markdownBlocks(table(1000, 5000))).toThrow("too large a table");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(() => markdownBlocks(`${table(100, 60)}\n${table(100, 60)}`)).toThrow("too large a table");
+    expect(() => markdownBlocks(table(100, 98))).not.toThrow();
+  });
+  it("refuses over 1,000,000 characters or 10,000 list items before building them", () => {
+    expect(() => markdownBlocks("a".repeat(1_000_001))).toThrow("too long");
+    expect(() => markdownBlocks("- a\n".repeat(10_001))).toThrow("too long");
   });
   it("gives up with a clear message when nested too deeply or too slow", () => {
     expect(() => markdownBlocks(">".repeat(5000))).toThrow("nested too deeply");

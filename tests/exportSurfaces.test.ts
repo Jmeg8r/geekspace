@@ -30,7 +30,8 @@ describe("Share on the other screens", () => {
     for (const mime of ["application/pdf", "image/png", "image/svg+xml", "application/octet-stream", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"])
       expect(offered("a", mime)).toEqual(["original"]);
   });
-  it("is on Knowledge", () => {
+  it("is on Knowledge, once there is something to share", () => {
+    expect(read("src/components/search/KnowledgePage.tsx")).toContain("(answer || results.length > 0) && (");
     expect(read("src/components/search/KnowledgePage.tsx")).toContain('source={{ kind: "knowledge", knowledge: { answer, found } }}');
   });
 });

@@ -13,6 +13,9 @@ describe("Knowledge", () => {
       "# How?\n\n## Answer\n\nLike **this**\n\n## Results\n\n### [Setup](<https://a.example/s>)\n\nStart\n\nHow \\*to\\*\n\n91% match\n",
     );
   });
+  it("writes an answer asked after a search that found nothing", () => {
+    expect(write({ answer: { question: "Q", text: "A" }, found: { question: "Q", results: [] } })).toBe("# Q\n\n## Answer\n\nA\n");
+  });
   it("names both questions when they differ", () => {
     const out = write({ answer: { question: "Now?", text: "Yes" }, found: { question: "Before?", results: [HIT] } });
     expect(out).toContain("# Now?");
