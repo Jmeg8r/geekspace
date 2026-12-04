@@ -40,6 +40,8 @@ describe("title edits", () => {
   it("are tracked on pages and rows, so an export can save them first", () => {
     expect(read("src/components/page/PageView.tsx")).toContain("trackTitleSaves(");
     expect(read("src/components/database/RowPeek.tsx")).toContain("trackTitleSaves(");
+    expect(read("src/components/database/cells.tsx")).toContain("trackTitleSaves(");
+    expect(read("src/components/meetings/MeetingsView.tsx")).toContain("trackTitleSaves(");
   });
 });
 

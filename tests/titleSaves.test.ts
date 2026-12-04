@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { settleDocument } from "../src/lib/documentSaves";
+import { attachDocumentSaves, settleDocument } from "../src/lib/documentSaves";
 import { trackTitleSaves } from "../src/lib/titleSaves";
 
 // WHAT: a title's save is part of "save what is on screen first" (Codex review of PR 132, round 2):
@@ -103,6 +103,21 @@ describe("title saves", () => {
     await expect(settleDocument("title-stuck", { timeoutMs: 50 })).resolves.toMatch(/has not answered/);
     expect(Date.now() - started).toBeLessThan(2000);
     title.detach();
+  });
+  it("a title typed while the text is still saving is settled too", async () => {
+    let releaseText = () => {};
+    const text = attachDocumentSaves("title-during", { save: () => new Promise<void>((resolve) => (releaseText = resolve)) });
+    const saved: string[] = [];
+    const title = trackTitleSaves("title-during", async (value) => void saved.push(value), 60_000);
+    text.queue.enqueue("body");
+    const settling = settleDocument("title-during");
+    await Promise.resolve();
+    title.set("Renamed meanwhile");
+    releaseText();
+    await expect(settling).resolves.toBeNull();
+    expect(saved).toEqual(["Renamed meanwhile"]);
+    title.detach();
+    text.detach();
   });
 });
 

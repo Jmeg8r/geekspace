@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachDocumentSaves } from "../src/lib/documentSaves";
 import { answerSettleRequests } from "../src/lib/exportSettle";
-import { createSettleBridge } from "../electron/export/settle.mjs";
+import { createSettleBridge, documentsToSettle } from "../electron/export/settle.mjs";
 
 // WHAT: before ARCHITECT exports, the window saves what is on screen, or says why it cannot
 // (spec R5; Codex review of PR 132, round 1). The Share button already did this in the page.
@@ -50,5 +50,14 @@ describe("the window's side", () => {
     handler!({ requestId: "r2", documentIds: ["settle-unknown", "settle-bad"] });
     await vi.waitFor(() => expect(settled).toHaveBeenCalledWith({ requestId: "r2", problem: expect.stringContaining("backend down") }));
     failing.detach();
+  });
+});
+
+describe("which documents an export saves first", () => {
+  const query = async (_name: string, args: { meetingId?: string }) => (args.meetingId === "m1" ? { pageId: "p9" } : { pageId: undefined });
+  it.each([
+    ["page", "p1", ["p1"]], ["row", "r1", ["r1"]], ["meeting", "m1", ["m1", "p9"]], ["meeting", "m2", ["m2"]], ["doc", "d1", []],
+  ])("%s %s: %j", async (kind, id, expected) => {
+    expect(await documentsToSettle({ kind, id }, query)).toEqual(expected);
   });
 });
