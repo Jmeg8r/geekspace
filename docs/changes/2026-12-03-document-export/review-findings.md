@@ -42,3 +42,12 @@ failed first. Round 4 was clean at 39e328a.
 | 3 | Warnings from reading the document were dropped | P2 |
 
 Found while fixing round 1, not by Codex: invisible characters typed straight into source files.
+
+# Review findings: PR 128 (step 3)
+
+Codex found 1 problem over two rounds. It was fixed before merge, with a test that failed first.
+Round 2 was clean at 4cad745.
+
+| Round | Problem | Level |
+|---|---|---|
+| 1 | Each PDF kept its session and full text in memory until the app closed | P2 |

@@ -10,8 +10,8 @@ table{border-collapse:collapse}th,td{border:1px solid #bbb;padding:.3rem .6rem;t
 pre{background:#f4f4f4;padding:.75rem;white-space:pre-wrap}blockquote{border-left:3px solid #bbb;margin-left:0;padding-left:1rem}
 .meta{font-size:.8rem;font-style:italic}.nested{margin-left:1.5rem}.checks{list-style:none;padding-left:1rem}
 h1,h2,h3,h4,h5,h6,blockquote,p,li,th,td{white-space:pre-wrap}
-body{overflow-wrap:anywhere}tr{break-inside:avoid}
-@media print{body{max-width:none;margin:0;padding:0}table{width:100%}th,td{padding:2px}}`;
+body{overflow-wrap:anywhere}img{max-width:100%;height:auto}tr{break-inside:avoid}
+@media print{body{max-width:none;margin:0;padding:0}table{width:100%}img{max-height:8in;break-inside:avoid}th,td{padding:2px}}`;
 
 function inline(runs) {
   return runs.map((run) => {
@@ -54,6 +54,11 @@ function body(block) {
     case "video":
     case "audio":
     case "file": {
+      if (block.picture) {
+        const { type, data } = block.picture;
+        const image = `<p><img alt="${escape(block.name)}" src="data:image/${type};base64,${data.toString("base64")}"></p>`;
+        return block.caption ? `${image}<p>${escape(block.caption)}</p>` : image;
+      }
       const label = escape(mediaLabel(block));
       return `<p>${block.href ? `<a href="${escape(block.href)}">${label}</a>` : label}</p>`;
     }

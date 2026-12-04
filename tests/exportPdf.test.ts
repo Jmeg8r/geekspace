@@ -46,7 +46,7 @@ function standIn(behavior: { print?: () => Promise<Buffer>; load?: () => Promise
     destroy() { this.gone = true; seen.destroyed += 1; }
   }
   const session = { fromPartition: (name: string) => { seen.partitions.push(name); return ses; } };
-  return { seen, listeners, ses, deps: { BrowserWindow, session, timeoutMs: 50 } };
+  return { seen, listeners, ses, deps: { BrowserWindow, session, timeoutMs: 5000 } };
 }
 
 describe("the hidden window", () => {
@@ -122,10 +122,10 @@ describe("the hidden window", () => {
 
   it("gives up when nothing happens or the page crashes", async () => {
     const stuck = standIn({ print: () => new Promise(() => {}) });
-    await expect(createPdfWriter(stuck.deps).writePdf(make([]))).rejects.toThrow("took too long");
+    await expect(createPdfWriter({ ...stuck.deps, timeoutMs: 50 }).writePdf(make([]))).rejects.toThrow("took too long");
     expect(stuck.seen.destroyed).toBe(1);
     const crashed = standIn({ load: () => new Promise(() => {}) });
-    const pending = createPdfWriter({ ...crashed.deps, timeoutMs: 5000 }).writePdf(make([]));
+    const pending = createPdfWriter(crashed.deps).writePdf(make([]));
     await Promise.resolve();
     crashed.listeners.get("render-process-gone")?.();
     await expect(pending).rejects.toThrow("stopped working");

@@ -79,4 +79,9 @@ Share surfaces; opened Word and PDF files on both systems.
   Anywhere else a missing Electron fails them. E13's full run is therefore a local run.
 - `pdfjs-dist` 6.5.438 is a test-only package that reads the PDFs back.
 - A table too wide for the page becomes lines of text, and nesting past 9 levels flattens (both warn).
-- For step 4: `appWindows()` in main.mjs must leave out `isPdfWindow` windows.
+- For step 4: `appWindows()` in main.mjs must leave out the export windows (`isExportWindow`).
+- Step 4: pictures also stop at 100 MB in all. Word names a WebP picture; Markdown and text name every
+  picture (both warn). A database row exports its title and text, not its property values.
+- Step 4 was tried with the real button, preload, IPC and writers in Electron against a stand-in
+  backend, with the Save dialog answered by the test. The real dialog and share sheet are checked in E10.
+- A picture stops at 50 megapixels and all pictures at 200, so a small file cannot unpack into a huge one.

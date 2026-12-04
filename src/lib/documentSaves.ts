@@ -10,6 +10,10 @@ export type DocumentSaveHooks = {
   save: (value: string) => Promise<void>;
   saved?: (value: string) => void;
   report?: (error: string | null) => void;
+  /** Sends typing that is still waiting for its pause to end. */
+  push?: () => void;
+  /** Why what is on screen is not what is saved, or null when it is. */
+  problem?: () => string | null;
 };
 
 type Entry = {
@@ -53,4 +57,35 @@ export function attachDocumentSaves(documentId: string, hooks: DocumentSaveHooks
       if (!entry.queue.hasUnsaved()) entries.delete(documentId);
     },
   };
+}
+
+const SETTLE_MS = 10_000;
+
+/**
+ * Save everything on screen for this document before it is exported. Returns null once it is
+ * saved, or a sentence saying why it is not. WHY not just flush(): flush() also resolves when a
+ * save failed or an edit conflict holds the queue, and an export would then use an old copy.
+ */
+export async function settleDocument(documentId: string, { timeoutMs = SETTLE_MS } = {}): Promise<string | null> {
+  const entry = entries.get(documentId);
+  if (!entry) return null;
+  entry.hooks.push?.();
+  const expired = Date.now() + timeoutMs;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), timeoutMs);
+  });
+  try {
+    // One flush can end while a newer edit, made meanwhile, is still waiting.
+    do {
+      const result = await Promise.race([entry.queue.flush(), timeout]);
+      if (result === "timeout" || Date.now() > expired) return "The backend has not answered, so your latest edits are not saved yet.";
+      const error = entry.queue.error();
+      if (error) return `Your latest edits could not be saved: ${error}`;
+    } while (entry.queue.inFlight() !== undefined);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (entry.queue.hasUnsaved()) return "This document has unsaved edits. Settle the notice above it first.";
+  return entry.hooks.problem?.() ?? null;
 }
