@@ -26,7 +26,7 @@ async function word(blocks: object[], header: string[] = [], title = "My page") 
     expect(hit.length).toBeGreaterThan(0);
     return hit[hit.length - 1];
   };
-  const attr = (node: Element, tag: string, name = "w:val") => all(node, tag)[0]?.getAttribute(name) ?? undefined;
+  const attr = (node: Document | Element, tag: string, name = "w:val") => all(node, tag)[0]?.getAttribute(name) ?? undefined;
   return { ...out, files, read, all, document, paragraphs, textOf, find, attr };
 }
 

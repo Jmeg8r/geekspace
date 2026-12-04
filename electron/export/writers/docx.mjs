@@ -10,7 +10,10 @@ import { SHADES, eachNumbered, mediaLabel } from "./common.mjs";
 
 const HALF_INCH = 720; // in twips, Word's unit: 1440 to the inch
 const HANGING = 360;
-const PAGE_TEXT_WIDTH = 9360;
+// US Letter with one-inch margins; the library would use A4.
+const PAGE = { width: 12_240, height: 15_840 };
+const MARGIN = 1440;
+const PAGE_TEXT_WIDTH = PAGE.width - 2 * MARGIN;
 const META_HALF_POINTS = 18;
 const MAX_LEVELS = 9;
 const MAX_COLUMNS = 63;
@@ -72,8 +75,8 @@ function inline(runs, extra) {
   return out;
 }
 
-function createWriter() {
-  const warnings = new Set();
+function createWriter(earlier) {
+  const warnings = new Set(earlier);
   const starts = new Set();
   let lists = 0;
 
@@ -88,10 +91,13 @@ function createWriter() {
         return new Paragraph({ indent: { left }, children: inline(cells) });
       });
     }
+    // A nested table gets only the room left beside its indent, or it would run off the page.
+    const room = PAGE_TEXT_WIDTH - left;
+    const base = Math.floor(room / width);
     const merges = { start: VerticalMergeType.RESTART, continue: VerticalMergeType.CONTINUE };
     const out = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      columnWidths: Array.from({ length: width }, () => Math.floor(PAGE_TEXT_WIDTH / width)),
+      width: { size: room, type: WidthType.DXA },
+      columnWidths: Array.from({ length: width }, (_, x) => (x < room - base * width ? base + 1 : base)),
       ...(left > 0 && { indent: { size: left, type: WidthType.DXA } }),
       rows: rows.map((cells, y) => {
         const isHeader = y < block.headerRows;
@@ -182,7 +188,7 @@ function createWriter() {
 const levelIndent = (level) => ({ paragraph: { indent: { left: HALF_INCH * (level + 1), hanging: HANGING } } });
 
 export async function writeDocx(doc) {
-  const writer = createWriter();
+  const writer = createWriter(doc.warnings);
   const title = clean(doc.title);
   const children = [
     new Paragraph({ heading: HeadingLevel.HEADING_1, children: textRuns({ text: title }) }),
@@ -201,7 +207,10 @@ export async function writeDocx(doc) {
     creator: "Geekspace",
     lastModifiedBy: "Geekspace",
     numbering: { config: [{ reference: BULLETS, levels: bullets }, ...numbers] },
-    sections: [{ children }],
+    sections: [{
+      properties: { page: { size: PAGE, margin: { top: MARGIN, right: MARGIN, bottom: MARGIN, left: MARGIN } } },
+      children,
+    }],
   });
   return { data: await Packer.toBuffer(file), warnings: [...writer.warnings] };
 }
