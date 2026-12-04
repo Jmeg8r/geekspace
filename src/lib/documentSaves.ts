@@ -61,6 +61,7 @@ export function attachDocumentSaves(documentId: string, hooks: DocumentSaveHooks
 }
 
 const SETTLE_MS = 10_000;
+const NO_ANSWER = "The backend has not answered, so your latest edits are not saved yet.";
 
 /**
  * Save everything on screen for this document before it is exported. Returns null once it is
@@ -68,27 +69,29 @@ const SETTLE_MS = 10_000;
  * save failed or an edit conflict holds the queue, and an export would then use an old copy.
  */
 export async function settleDocument(documentId: string, { timeoutMs = SETTLE_MS } = {}): Promise<string | null> {
-  const title = await settleTitle(documentId);
-  if (title) return title;
-  const entry = entries.get(documentId);
-  if (!entry) return null;
-  entry.hooks.push?.();
   const expired = Date.now() + timeoutMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), timeoutMs);
   });
   try {
+    // The title and the text share one time limit.
+    const title = await Promise.race([settleTitle(documentId), timeout]);
+    if (title === "timeout") return NO_ANSWER;
+    if (title) return title;
+    const entry = entries.get(documentId);
+    if (!entry) return null;
+    entry.hooks.push?.();
     // One flush can end while a newer edit, made meanwhile, is still waiting.
     do {
       const result = await Promise.race([entry.queue.flush(), timeout]);
-      if (result === "timeout" || Date.now() > expired) return "The backend has not answered, so your latest edits are not saved yet.";
+      if (result === "timeout" || Date.now() > expired) return NO_ANSWER;
       const error = entry.queue.error();
       if (error) return `Your latest edits could not be saved: ${error}`;
     } while (entry.queue.inFlight() !== undefined);
+    if (entry.queue.hasUnsaved()) return "This document has unsaved edits. Settle the notice above it first.";
+    return entry.hooks.problem?.() ?? null;
   } finally {
     clearTimeout(timer);
   }
-  if (entry.queue.hasUnsaved()) return "This document has unsaved edits. Settle the notice above it first.";
-  return entry.hooks.problem?.() ?? null;
 }

@@ -117,3 +117,6 @@ Share surfaces; opened Word and PDF files on both systems.
 - Codex round 2 on step 7: titles save through their own mutation, so they get a tracker that settles with the
   document (send what waits, wait, retry a failure once). The agent panel listens while closed, so a reply or a
   saved file is not lost when it is closed mid-turn.
+- Codex round 3 on step 7: one title tracker per document for the life of the window (like the editor queues), so a
+  title still saving or failed is not forgotten when its page is left; a newer title is never traded for an older
+  failed one; title and text share the 10-second limit.
