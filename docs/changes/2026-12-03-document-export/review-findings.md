@@ -108,3 +108,5 @@ Round 1 at ec53e53: CLEAN. No findings.
 | 9 | 3390bb7 | P2 | A meeting that gains a notes page switches title queues while saves are outstanding, so they can land out of order | James chose to fix it here; fixed in the next commit |
 | 10 | da88b1d | P2 | A rename still on its way during a queue move can fail without the new queue knowing | James chose one title queue for the window; fixed in the next commit |
 | 10 | da88b1d | P2 | Moved titles can go ahead of a save on its way, so one is dropped and one sent twice | James chose one title queue for the window; fixed in the next commit |
+| 11 | 4cecaef | P2 | Share on a meeting checked only its notes page, not a failed meeting rename | Fixed 114b720: Share saves the meeting and its notes page together, from either page |
+| 12 | 114b720 | - | CLEAN | Merged |
