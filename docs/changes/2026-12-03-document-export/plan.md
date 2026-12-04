@@ -84,3 +84,4 @@ Share surfaces; opened Word and PDF files on both systems.
   picture (both warn). A database row exports its title and text, not its property values.
 - Step 4 was tried with the real button, preload, IPC and writers in Electron against a stand-in
   backend, with the Save dialog answered by the test. The real dialog and share sheet are checked in E10.
+- A picture stops at 50 megapixels and all pictures at 200, so a small file cannot unpack into a huge one.

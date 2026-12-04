@@ -8,6 +8,10 @@ const MB = 1024 * 1024;
 const MAX_IMAGES = 50;
 const MAX_IMAGE_MB = 10;
 const MAX_TOTAL_MB = 100;
+// A small file can unpack into a huge picture, so its size on screen is limited before it is drawn.
+const MEGAPIXEL = 1_000_000;
+const MAX_IMAGE_MEGAPIXELS = 50;
+const MAX_TOTAL_MEGAPIXELS = 200;
 const FETCH_MS = 10_000;
 
 class LimitError extends Error {}
@@ -23,6 +27,17 @@ function jpegSize(bytes) {
   return { width: 0, height: 0 };
 }
 
+function webpSize(bytes) {
+  const kind = bytes.toString("latin1", 12, 16);
+  if (bytes.length >= 30 && kind === "VP8X") return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+  if (bytes.length >= 30 && kind === "VP8 ") return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+  if (bytes.length >= 25 && kind === "VP8L") {
+    const bits = bytes.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  return { width: 0, height: 0 };
+}
+
 /** What kind of picture these bytes are, or undefined. SVG is left out: it can hold scripts. */
 export function sniff(bytes) {
   const ascii = (from, to) => bytes.toString("latin1", from, to);
@@ -30,7 +45,7 @@ export function sniff(bytes) {
   if (ascii(0, 8) === "\x89PNG\r\n\x1a\n") return { type: "png", width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
   if (ascii(0, 4) === "GIF8") return { type: "gif", width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8) };
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return { type: "jpeg", ...jpegSize(bytes) };
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { type: "webp", width: 0, height: 0 };
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { type: "webp", ...webpSize(bytes) };
   return undefined;
 }
 
@@ -70,7 +85,10 @@ export function createImageLoader({ port, fetch, canDecode }) {
       if (!response.ok) return undefined;
       const data = await readCapped(response);
       const kind = sniff(data);
-      return kind && isWhole(kind.type, data) && canDecode(kind.type, data) ? { ...kind, data } : undefined;
+      const pixels = kind ? kind.width * kind.height : 0;
+      if (pixels === 0 || !isWhole(kind.type, data)) return undefined;
+      if (pixels > MAX_IMAGE_MEGAPIXELS * MEGAPIXEL) throw new LimitError(`A picture is over ${MAX_IMAGE_MEGAPIXELS} megapixels, so the document was not exported.`);
+      return canDecode(kind.type, data) ? { ...kind, data, pixels } : undefined;
     } catch (err) {
       if (err instanceof LimitError) throw err;
       // The picture stays in the document by name, and the caller warns about it.
@@ -84,10 +102,13 @@ export function createImageLoader({ port, fetch, canDecode }) {
     if (stored.length > MAX_IMAGES) throw new LimitError(`This document has more than ${MAX_IMAGES} pictures, so it was not exported.`);
     const pictures = new Map();
     let total = 0;
+    let pixels = 0;
     // Each picture is fetched once, but every copy counts: the file holds each one separately.
     for (const { source } of stored) {
       if (!pictures.has(source)) pictures.set(source, await load(source));
       total += pictures.get(source)?.data.length ?? 0;
+      pixels += pictures.get(source)?.pixels ?? 0;
+      if (pixels > MAX_TOTAL_MEGAPIXELS * MEGAPIXEL) throw new LimitError(`The pictures are over ${MAX_TOTAL_MEGAPIXELS} megapixels in all, so the document was not exported.`);
       if (total > MAX_TOTAL_MB * MB) throw new LimitError(`The pictures are over ${MAX_TOTAL_MB} MB in all, so the document was not exported.`);
     }
     const place = (blocks) => blocks.map((block) => {
