@@ -127,10 +127,16 @@ describe("title saves", () => {
     text.detach();
   });
   it("a failed meeting rename never overwrites a notes-page title saved since", async () => {
+    // Renaming a meeting renames its notes page too; this save fails once, then would succeed.
     const stored = { page: "B" };
-    const meeting = trackTitleSaves("link-meeting", async (): Promise<void> => { throw new Error("backend down"); }, 0);
+    let down = true;
+    const meeting = trackTitleSaves("link-meeting", async (value: string): Promise<void> => {
+      if (down) throw new Error("backend down");
+      stored.page = value;
+    }, 0);
     meeting.set("A");
     await vi.waitFor(() => expect(settleDocument("link-meeting")).resolves.toMatch(/could not be saved/));
+    down = false;
     const page = trackTitleSaves("link-page", async (value) => void (stored.page = value), 0);
     await expect(settleDocuments(["link-page", "link-meeting"])).resolves.toMatch(/could not be saved/);
     expect(stored.page).toBe("B");
