@@ -36,6 +36,20 @@ describe("Share on the other screens", () => {
   });
 });
 
+describe("title edits", () => {
+  it("are tracked on pages and rows, so an export can save them first", () => {
+    expect(read("src/components/page/PageView.tsx")).toContain("trackTitleSaves(");
+    expect(read("src/components/database/RowPeek.tsx")).toContain("trackTitleSaves(");
+  });
+});
+
+describe("ARCHITECT's panel", () => {
+  it("keeps listening while it is closed, so a reply or a saved file is not lost", () => {
+    const panel = read("src/components/agent/AgentPanel.tsx");
+    expect(panel).toMatch(/return onAgentEvent\(\(e\) => \{[\s\S]*?\n {2}\}, \[\]\);/);
+  });
+});
+
 describe("the page's export API", () => {
   it("is exactly five narrow calls", async () => {
     type Call = (...args: object[]) => Promise<object>;
