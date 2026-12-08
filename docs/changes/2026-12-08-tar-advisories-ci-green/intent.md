@@ -25,8 +25,13 @@ linear: APPS-67
 | GHSA-5qxq-cgm8-6j7r | 2026-12-07 | denial of service: heap exhaustion from a deep symlink target | 8.0.0 |
 | GHSA-343g-5v7x-x325 | 2026-12-07 | denial of service: out of memory from an uncapped link path | 8.0.0 |
 
-All three crash the unpacking process. `tar` here is dev-only: it unpacks the official Electron
-download and Node headers on the build machine and is not in the packaged app.
+All three crash the unpacking process. `tar` here is dev-only and is not in the packaged app. On the
+build machine it unpacks electron-builder's helper-tool downloads (the
+`electron-userland/electron-builder-binaries` releases, or a configured mirror) and Node headers.
+
+Corrected after the adversarial review: this file first said `tar` unpacks the Electron download,
+and James decided on that wording. The Electron app is a zip, unpacked with `unzipper`. The effect
+(a crash on the build machine, from archives whose contents run there anyway) is the same.
 
 ## Why there is no upgrade (checked 2026-12-08)
 

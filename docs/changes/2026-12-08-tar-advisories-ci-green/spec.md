@@ -20,9 +20,10 @@ The `tar` and `unzipper` work follows the rule design in
   GHSA-9239-v992-p74f, GHSA-5qxq-cgm8-6j7r and GHSA-343g-5v7x-x325, each with range `<8.0.0`.
   Versions (7.5.24), dependents, dev-only and the critical block are unchanged.
 - **R3** The Markdown worker test passes on a loaded machine and still fails when reading blocks
-  the test thread.
+  the test thread from the start, as reading without the worker does.
 - **R4** A test run on a clone with no Electron binary starts one download, before any worker.
-  `ELECTRON_SKIP_BINARY_DOWNLOAD=1` starts none.
+  `ELECTRON_SKIP_BINARY_DOWNLOAD=1` starts none. A failed download warns and does not stop the
+  tests that never run Electron.
 
 ## Acceptance checks
 

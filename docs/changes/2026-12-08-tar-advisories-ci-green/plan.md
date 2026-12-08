@@ -29,6 +29,12 @@ linear: APPS-67
 Steps 1 to 3 were committed as T0 before this folder existed. The tar rule raised the whole PR
 to T3. No gate code changes before the evals are accepted.
 
+## Accepted limits (adversarial review, 2026-12-08)
+
+- The worker test does not catch a reader that yields first and blocks later.
+- Two separate processes (two test runs, or `npm run dev` beside a first run) can still both
+  download. Within one test run it happens once.
+
 ## Options not taken
 
 - A tar 8 override: breaks `node-gyp`'s header download.
