@@ -82,14 +82,17 @@ describe("evaluateAudit checks the whole reviewed graph", () => {
 });
 
 describe("AUDIT_RULES reviewed table", () => {
-  it("is exactly the 18 tar advisories and ranges reviewed on 2026-12-02", () => {
+  it("is exactly the 21 tar advisories and ranges reviewed on 2026-12-02 and 2026-12-08", () => {
     expect(AUDIT_RULES[0].advisories).toEqual({
       "GHSA-25mm-r35j-6hgm": ">=7.5.22 <8.0.0",
+      "GHSA-343g-5v7x-x325": "<8.0.0",
       "GHSA-3wwj-8j6r-q339": ">=7.5.5 <8.0.0",
       "GHSA-4pf9-5fpx-xmr6": ">=7.5.5 <8.0.0",
+      "GHSA-5qxq-cgm8-6j7r": "<8.0.0",
       "GHSA-6wwr-g865-f46r": ">=7.5.22 <8.0.0",
       "GHSA-72fp-85cc-g945": ">=7.5.22 <8.0.0",
       "GHSA-7c32-79xj-j3jp": "<8.0.2",
+      "GHSA-9239-v992-p74f": "<8.0.0",
       "GHSA-98v3-7xjr-fg83": ">=7.5.22 <8.0.0",
       "GHSA-9hmx-4f52-v64x": "<8.0.0",
       "GHSA-ffhw-4r4q-5cwv": "<8.0.0",
