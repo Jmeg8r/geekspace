@@ -81,7 +81,8 @@ describe("the Markdown worker", () => {
     await expect(readMarkdown(`- a\n${"  a\n".repeat(200_000)}`, { timeoutMs: 500 })).rejects.toThrow("took too long");
     clearInterval(timer);
     // Any tick is enough, and a higher count only measures how loaded the machine is: this timer is
-    // due long before the deadline, so Node runs it first, unless reading blocked this thread.
+    // due long before the deadline, so Node runs it first. No tick means this thread was blocked from
+    // the start, which is what reading without the worker does.
     expect(ticks).toBeGreaterThan(0);
   });
 });
