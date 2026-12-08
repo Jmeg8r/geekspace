@@ -5,7 +5,7 @@
 // on one advisory range, only while every installed copy of the module is a reviewed
 // version, every copy is dev-only, and only reviewed packages depend on it. When any of
 // that changes, the advisory blocks again and gets a fresh review.
-// See docs/changes/2026-12-02-dependency-audit-advisories/.
+// See docs/changes/2026-12-02-dependency-audit-advisories/ and 2026-12-08-tar-advisories-ci-green/.
 
 export const GATED_SEVERITIES = ["high", "critical"];
 // Every severity npm audit reports. Anything else is output the gate does not understand.
@@ -22,11 +22,14 @@ export const AUDIT_RULES = [
     // The npm audit range of each advisory, as GitHub lists it; every first patched version is 8.x.
     advisories: {
       "GHSA-25mm-r35j-6hgm": ">=7.5.22 <8.0.0",
+      "GHSA-343g-5v7x-x325": "<8.0.0",
       "GHSA-3wwj-8j6r-q339": ">=7.5.5 <8.0.0",
       "GHSA-4pf9-5fpx-xmr6": ">=7.5.5 <8.0.0",
+      "GHSA-5qxq-cgm8-6j7r": "<8.0.0",
       "GHSA-6wwr-g865-f46r": ">=7.5.22 <8.0.0",
       "GHSA-72fp-85cc-g945": ">=7.5.22 <8.0.0",
       "GHSA-7c32-79xj-j3jp": "<8.0.2",
+      "GHSA-9239-v992-p74f": "<8.0.0",
       "GHSA-98v3-7xjr-fg83": ">=7.5.22 <8.0.0",
       "GHSA-9hmx-4f52-v64x": "<8.0.0",
       "GHSA-ffhw-4r4q-5cwv": "<8.0.0",
@@ -41,10 +44,10 @@ export const AUDIT_RULES = [
       "GHSA-xm6h-2993-3ch9": "<8.0.0",
     },
     note:
-      "tar 7.5.24 is dev-only: electron-builder's app-builder-lib unpacks the Electron download and node-gyp " +
+      "tar 7.5.24 is dev-only: electron-builder's app-builder-lib unpacks its helper-tool downloads and node-gyp " +
       "(via @electron/rebuild) unpacks Node headers, on the build machine only; tar is not in the packaged app. " +
-      "Every fix is in tar 8, which app-builder-lib 26.18.0 and node-gyp 13.1.0 (newest, 2026-12-02) do not accept. " +
-      "Delete this rule when they do.",
+      "Every fix is in tar 8. On 2026-12-08 no stable release took it: app-builder-lib 26.18.1 and node-gyp 13.1.0 " +
+      "declare tar ^7.5.7 (app-builder-lib 27 alphas take tar 8). Delete this rule when stable releases of both do.",
   },
 ];
 

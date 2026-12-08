@@ -117,13 +117,13 @@ describe("evaluateAudit", () => {
 });
 
 describe("AUDIT_RULES", () => {
-  it("accepts exactly the 18 tar advisories fixed only in tar 8, on tar 7.5.24 under the two build tools", () => {
+  it("accepts exactly the 21 tar advisories fixed only in tar 8, on tar 7.5.24 under the two build tools", () => {
     expect(AUDIT_RULES).toHaveLength(1);
     const [tar] = AUDIT_RULES;
     expect(tar.module).toBe("tar");
     expect(tar.versions).toEqual(["7.5.24"]);
     expect(tar.dependents).toEqual(["app-builder-lib", "node-gyp"]);
-    expect(Object.keys(tar.advisories)).toHaveLength(18);
+    expect(Object.keys(tar.advisories)).toHaveLength(21);
     for (const [id, range] of Object.entries(tar.advisories)) {
       expect(id).toMatch(/^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$/);
       expect(range).toMatch(/<8\.0\.[0-2]$/);
