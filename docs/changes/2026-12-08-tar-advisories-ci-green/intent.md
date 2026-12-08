@@ -1,11 +1,11 @@
 ---
 change: 2026-12-08-tar-advisories-ci-green
-status: draft
+status: accepted
 track: T3
 risk: high
 risk_reason: widens the Dependency Audit CI gate by three accepted advisories; a wrong rule would let a real vulnerability merge
 author: claude
-accepted_by:
+accepted_by: james
 linear: pending
 ---
 # Intent: make main CI green again
@@ -36,10 +36,10 @@ download and Node headers on the build machine and is not in the packaged app.
 - Overriding to tar 8 was tried: `tar.extract()` without a file returns a Promise in 8.1.3, and
   `node-gyp` pipes into that call. The same probe passes on 7.5.24.
 
-## Decision (James): pending
+## Decision (James, 2026-12-08)
 
-(A) Add the three to the existing tar rule, with every condition unchanged. (B) Leave the audit
-red until both build tools take tar 8.
+Offered: (A) add the three to the existing tar rule, with every condition unchanged, or (B) leave
+the audit red until both build tools take tar 8. James chose A and accepted the evals.
 
 ## Done
 

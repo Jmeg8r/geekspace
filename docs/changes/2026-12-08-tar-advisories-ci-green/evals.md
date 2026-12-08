@@ -1,7 +1,7 @@
 ---
 change: 2026-12-08-tar-advisories-ci-green
-status: draft
-accepted_by:
+status: accepted
+accepted_by: james
 risk: high
 note: written 2026-12-08, after the unzipper and test-only commits and before any gate change; the red row is pinned by commit subject and the PR records the SHA
 ---

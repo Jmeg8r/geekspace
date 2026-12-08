@@ -1,10 +1,10 @@
 ---
 change: 2026-12-08-tar-advisories-ci-green
-status: draft
+status: accepted
 track: T3
 spec: ./spec.md
 author: claude
-accepted_by:
+accepted_by: claude
 linear: pending
 ---
 # Plan
