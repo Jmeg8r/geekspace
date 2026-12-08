@@ -58,6 +58,9 @@ function buildIndex(
 ): string {
   const file = path.join(dir, "Envelope Index");
   const db = new DatabaseSync(file);
+  // One transaction: committing each insert syncs the disk every time, and on the CI
+  // runner that took the 30-message fixture past the 5 s test timeout.
+  db.exec("BEGIN");
   db.exec(opts.schema ?? SCHEMA);
   const boxes = opts.mailboxes ?? [
     [IMAP_INBOX, "imap://11111111-AAAA/INBOX"],
@@ -98,6 +101,7 @@ function buildIndex(
       db.prepare("INSERT INTO labels (message_id, mailbox_id) VALUES (?, ?)").run(m.id, m.label);
     }
   }
+  db.exec("COMMIT");
   db.close();
   return file;
 }
