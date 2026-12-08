@@ -6,7 +6,7 @@ risk: high
 risk_reason: widens the Dependency Audit CI gate by three accepted advisories; a wrong rule would let a real vulnerability merge
 author: claude
 accepted_by: james
-linear: pending
+linear: APPS-67
 ---
 # Intent: make main CI green again
 

@@ -5,7 +5,7 @@ track: T3
 spec: ./spec.md
 author: claude
 accepted_by: claude
-linear: pending
+linear: APPS-67
 ---
 # Plan
 
