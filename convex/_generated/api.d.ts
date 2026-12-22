@@ -15,6 +15,7 @@ import type * as dayRecorder from "../dayRecorder.js";
 import type * as docs from "../docs.js";
 import type * as events from "../events.js";
 import type * as files from "../files.js";
+import type * as lib_assistantProposal from "../lib/assistantProposal.js";
 import type * as lib_dayRecorder from "../lib/dayRecorder.js";
 import type * as lib_defaults from "../lib/defaults.js";
 import type * as lib_pageLookup from "../lib/pageLookup.js";
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   docs: typeof docs;
   events: typeof events;
   files: typeof files;
+  "lib/assistantProposal": typeof lib_assistantProposal;
   "lib/dayRecorder": typeof lib_dayRecorder;
   "lib/defaults": typeof lib_defaults;
   "lib/pageLookup": typeof lib_pageLookup;
