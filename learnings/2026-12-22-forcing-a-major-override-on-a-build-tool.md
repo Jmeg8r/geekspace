@@ -1,8 +1,8 @@
 # Forcing a major-version override on a build tool, and proving it
 
-**Problem.** Dependency Audit went red on four advisories published after main last passed.
+**Problem.** Dependency Audit went red on four advisories that began blocking after main last passed.
 Three fixes fit the declared ranges. The fourth, plist, was pinned to exactly 3.1.0 by
-app-builder-lib in every release, and the fix was two major versions up.
+app-builder-lib in every release from 26.15 on, and the fix was two major versions up.
 
 ## Approach
 
@@ -32,7 +32,9 @@ A fresh worktree has no local Convex deployment, which prebake needs. Create an 
   vulnerable code was not there and an exception was defensible. A working upgrade needs no
   one to re-review it later.
 - **convex 1.48.0, not the latest.** Prebake uses hidden CLI flags, so the smallest fixed
-  step carries the least risk.
+  step carries the least risk. It still changed behavior: 1.47 added a confirmation that
+  `deploy:local`, which has no stdin, could not answer. The release notes said so; check each
+  note against every script that calls the CLI, not only the one you test.
 - **Not plist 6.** It was a day old and parses more strictly.
 - **Limit of the proof:** the build used no provisioning profile. That osx-sign path was
   only shown to load plist correctly. Its ES-module build imports a default export that
