@@ -44,7 +44,7 @@
     "@mantine/core": "^8.3.11",
     "@mantine/hooks": "^8.3.11",
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "convex": "^1.41.0",
+    "convex": "^1.48.0",
     "date-fns": "^4.1.0",
     "docx": "9.16.0",
     "entities": "8.1.0",
@@ -79,7 +79,7 @@
     "tailwindcss": "^4.3.0",
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.62.0",
-    "vite": "^7.1.0",
+    "vite": "^7.3.8",
     "vitest": "^4.1.0",
     "wait-on": "^8.0.0"
   },
@@ -152,6 +152,7 @@
   "overrides": {
     "convex": {
       "ws": "^8.23.0"
-    }
+    },
+    "plist": "^5.2.2"
   }
 }

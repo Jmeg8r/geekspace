@@ -24,6 +24,13 @@ const URL = `http://127.0.0.1:${PORT}`;
 // Windows) — unlaunchable directly and unsafe to invoke via a shell (see the
 // spawnSync call below). The package's real JS entry works on both platforms.
 const CONVEX_CLI = path.join(ROOT, "node_modules", "convex", "bin", "main.js");
+// WHY: since 1.47 the CLI asks before creating an index on a table of 100,000+ documents, and
+// this script gives it no stdin to answer with. Raise that threshold past any table. Not
+// --skip-large-indexes-check: that also drops the check on deleting a large index.
+const CLI_ENV = {
+  ...process.env,
+  CONVEX_MIN_DOCUMENTS_FOR_INDEX_BACKFILL_WARNING: String(Number.MAX_SAFE_INTEGER),
+};
 
 // Prefer the running app's data dir; fall back to the repo's dev config. All
 // share the same instance identity, so the admin key is valid either way.
@@ -79,7 +86,7 @@ try {
   const res = spawnSync(
     process.execPath,
     [CONVEX_CLI, "deploy", "--env-file", envFile, "--typecheck", "disable"],
-    { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], timeout: 180000, killSignal: "SIGKILL" }
+    { cwd: ROOT, env: CLI_ENV, stdio: ["ignore", "inherit", "inherit"], timeout: 180000, killSignal: "SIGKILL" }
   );
   if (res.status !== 0) {
     // F6: on Windows, the convex CLI can finish `deploy`'s actual work
