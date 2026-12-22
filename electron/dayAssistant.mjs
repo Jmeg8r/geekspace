@@ -26,7 +26,7 @@ import { localDay } from "./dayRecorderMedia.mjs";
 // A model per job (James, 2026-11-07): the batches and images, which only propose actions that
 // Undo reverses, run on Haiku; the one summary a day runs on Opus.
 export const BATCH_MODEL = "claude-haiku-5-5";
-export const SUMMARY_MODEL = "claude-opus-5-5";
+export const SUMMARY_MODEL = "claude-opus-5-6";
 const EFFORT = "medium";
 const MAX_TOKENS = 16_000;
 // Below this there is no room for a useful reply: the call is not made.
@@ -67,7 +67,9 @@ const ABANDONED_WORK_MS = 10 * 60_000;
 // USD per million tokens (claude-api skill, cached 2026-10-06). Cache writes are 1.25x input.
 // Haiku 5.5 bills a whole request at `long` prices once its prompt (input, cache writes and
 // cache reads together) is over `over` tokens (platform pricing page, read 2026-11-07).
+// Opus 5.6 is priced as Opus 5.5 is (platform pricing page, read 2026-12-22).
 export const PRICES = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, long: { over: 100_000, input: 0.5, output: 2.5, cacheRead: 0.05 } },
