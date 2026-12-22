@@ -103,8 +103,8 @@ switch (scenario) {
     break;
   case "finalSegment":
     // protocol.md "Stopping": SIGTERM finalizes the open segment, announces it, then `stopped`.
-    ready();
-    beat = setInterval(() => line("heartbeat", { t: Date.now() }), 50);
+    // The handler goes in before `ready`, as in the real helper (Run.swift): a stop sent right
+    // after `ready` would otherwise kill this process before it announced the segment.
     process.on("SIGTERM", () => {
       clearInterval(beat);
       line("segment", {
@@ -118,6 +118,8 @@ switch (scenario) {
       line("stopped", { reason: "signal" });
       process.exit(0);
     });
+    ready();
+    beat = setInterval(() => line("heartbeat", { t: Date.now() }), 50);
     break;
   case "fail":
     // Protocol "Failure": a message on stderr and a non-zero exit, no error event.
